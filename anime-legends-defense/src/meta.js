@@ -53,6 +53,7 @@ export function readSave(text) {
     const q = raw.stages?.[id];
     if (q) s.stages[id] = { stars: count(q.stars, 3), waves: count(q.waves) };
   }
+  if (raw.infinite === true) s.infinite = true;
   if (Array.isArray(raw.history)) s.history = raw.history.filter((c) => Object.hasOwn(TOWERS, c)).slice(0, 50);
   return s;
 }
@@ -84,8 +85,11 @@ export function pull(save, bannerId, times, rnd = Math.random) {
   const banner = BANNERS.find((b) => b.id === bannerId);
   if (!banner || (times !== 1 && times !== 10)) return { ok: false, error: 'Invocação inválida.' };
   const cost = times === 10 ? GACHA.cost10 : GACHA.cost;
-  if (save.gems < cost) return { ok: false, error: `Faltam ${cost - save.gems} cristais.` };
-  save.gems -= cost;
+  // save.infinite: modo de teste, não toca no saldo real.
+  if (!save.infinite) {
+    if (save.gems < cost) return { ok: false, error: `Faltam ${cost - save.gems} cristais.` };
+    save.gems -= cost;
+  }
   const results = [];
   for (let i = 0; i < times; i++) {
     const dry = i === 9 && results.every((q) => TOWERS[q.char].rarity === 'rare');

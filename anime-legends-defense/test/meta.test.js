@@ -130,3 +130,11 @@ test('progresso salvo corrompido ou adulterado não quebra o jogo', () => {
   pull(s, novos, 1, seq(8));
   assert.deepEqual(readSave(JSON.stringify(s)), s);
 });
+
+test('gemas infinitas invoca sem gastar, e a opção sobrevive ao recarregar', () => {
+  const s = { ...newSave(), gems: 0, infinite: true };
+  assert.equal(pull(s, novos, 10, seq(7)).results.length, 10);
+  assert.ok(s.gems >= 0 && s.gems < GACHA.cost10);
+  assert.equal(readSave(JSON.stringify(s)).infinite, true);
+  assert.equal(readSave(JSON.stringify({ infinite: 'sim' })).infinite, undefined);
+});

@@ -113,7 +113,7 @@ function summonScreen() {
     box.firstElementChild.append(img);
   });
   for (const [n, cost] of [[1, GACHA.cost], [10, GACHA.cost10]]) {
-    const b = el(`<button class="${n === 10 ? 'big' : 'big alt'}" id="pull${n}" ${save.gems < cost ? 'aria-disabled="true"' : ''}>Invocar ${n}<span>${GEM}${cost}</span></button>`);
+    const b = el(`<button class="${n === 10 ? 'big' : 'big alt'}" id="pull${n}" ${!save.infinite && save.gems < cost ? 'aria-disabled="true"' : ''}>Invocar ${n}<span>${GEM}${cost}</span></button>`);
     b.onclick = () => summon(n);
     box.querySelector('.pulls').append(b);
   }
@@ -122,7 +122,9 @@ function summonScreen() {
     <table><thead><tr><th>Raridade</th><th>Chance</th><th>Heróis</th></tr></thead><tbody>${Object.entries(GACHA.rates).reverse().map(([r, v]) => `<tr><td>${badge(r)} ${RARITY[r].name}</td><td>${pc(v)}</td><td>${pool(r).map((c) => (r === 'secret' && !Object.hasOwn(save.owned, c) ? '???' : TOWERS[c].name)).join(', ')}</td></tr>`).join('')}</tbody></table>
     <p>Invocar 10 garante um Épico ou melhor. As garantias valem para todos os portais juntos. Repetido vira estrela (+5% de dano, até ${GACHA.maxStars}); depois disso devolve cristais. Cristais só se ganham jogando.</p>
     <p class="log">${save.history.length ? `Últimas: ${save.history.slice(0, 20).map((c) => `<span style="color:${RARITY[TOWERS[c].rarity].color}">${TOWERS[c].name}</span>`).join(', ')}` : 'Você ainda não invocou ninguém.'}</p></div></details>`);
-  return [tabs, box, more];
+  const test = el(`<label class="toggle"><input type="checkbox" id="infgems" ${save.infinite ? 'checked' : ''}> Cristais infinitos (teste)</label>`);
+  test.firstElementChild.onchange = (e) => { save.infinite = e.target.checked; persist(); render(); };
+  return [tabs, box, test, more];
 }
 
 function summon(n) {
@@ -142,7 +144,7 @@ function summon(n) {
     return li;
   }));
   $('more').textContent = `Invocar ${n} de novo`;
-  $('more').disabled = save.gems < (n === 10 ? GACHA.cost10 : GACHA.cost);
+  $('more').disabled = !save.infinite && save.gems < (n === 10 ? GACHA.cost10 : GACHA.cost);
   $('more').onclick = () => summon(n);
   box.hidden = false;
   box.classList.remove('play');
@@ -203,7 +205,7 @@ const wrapOpen = (on) => $('screen').querySelector('.detail')?.classList.toggle(
 
 const SCREENS = { fases: stagesScreen, invocar: summonScreen, herois: heroesScreen };
 function render() {
-  $('gems').textContent = save.gems.toLocaleString('pt-BR');
+  $('gems').textContent = save.infinite ? '∞' : save.gems.toLocaleString('pt-BR');
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   const nodes = SCREENS[tab]();
   if (note) nodes.unshift(el(`<p class="note" role="alert">${note}</p>`));
