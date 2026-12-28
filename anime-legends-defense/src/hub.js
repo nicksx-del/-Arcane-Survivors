@@ -132,7 +132,8 @@ function summonScreen() {
     <p class="log">${save.history.length ? `Últimas: ${save.history.slice(0, 20).map((c) => `<span style="color:${RARITY[TOWERS[c].rarity].color}">${TOWERS[c].name}</span>`).join(', ')}` : 'Você ainda não invocou ninguém.'}</p></div></details>`);
   const test = el(`<label class="toggle"><input type="checkbox" id="infgems" ${save.infinite ? 'checked' : ''}> Cristais infinitos (teste)</label>`);
   test.firstElementChild.onchange = (e) => { save.infinite = e.target.checked; persist(); render(); };
-  return [tabs, box, test, ...(banner.featured.length ? [pickPanel(banner)] : []), shopPanel(), more];
+  tabs.append(test); // no topo: no rodapé ficava fora da tela no celular
+  return [tabs, box, ...(banner.featured.length ? [pickPanel(banner)] : []), shopPanel(), more];
 }
 
 function pickPanel(banner) {
