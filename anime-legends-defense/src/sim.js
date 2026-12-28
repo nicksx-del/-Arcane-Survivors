@@ -1,13 +1,18 @@
 // Núcleo determinístico: estado + comandos + step(dt). Sem DOM, para rodar igual no servidor (co-op).
-import { CONFIG, TOWERS, ENEMIES, WAVES, MAP, UPGRADE_COST, PRIORITIES } from './data.js';
+import { CONFIG, TOWERS, ENEMIES, STAGES, MAP, UPGRADE_COST, PRIORITIES } from './data.js';
 import {
-  GROUND, AIR, pointAt, dist2d, routeOf, computeStats, targetable, targetsInRange,
+  ROUTES, pointAt, dist2d, routeOf, computeStats, auras, targetable, targetsInRange,
   applyStatus, dealDamage, emit,
 } from './combat.js';
 
-export function createGame({ seed = Date.now() } = {}) {
+export const stageOf = (g) => STAGES.find((s) => s.id === g.stage);
+
+// squad: quem pode ser posicionado (null = todos). stars: estrelas de repetido por herói.
+export function createGame({ seed = Date.now(), stage = STAGES[0].id, squad = null, stars = {} } = {}) {
+  const { gold } = STAGES.find((s) => s.id === stage);
   return {
-    seed: seed >>> 0, time: 0, gold: CONFIG.startGold, core: CONFIG.core, wave: 0, waveTime: 0,
+    stage, squad, stars,
+    seed: seed >>> 0, time: 0, gold, core: CONFIG.core, wave: 0, waveTime: 0,
     phase: 'build', towers: [], enemies: [], projectiles: [], queue: [], events: [], nextId: 1, kills: 0,
   };
 }
@@ -30,8 +35,8 @@ function segmentDistance(x, y, { ax, ay, bx, by }) {
 export function canPlace(g, x, y, ignoreId) {
   const r = CONFIG.towerRadius;
   if (!(x >= r && y >= r && x <= MAP.width - r && y <= MAP.height - r)) return false;
-  if (GROUND.seg.some((s) => segmentDistance(x, y, s) < CONFIG.pathHalfWidth + r)) return false;
-  const [cx, cy] = MAP.path.at(-1);
+  if (ROUTES[g.stage].ground.seg.some((s) => segmentDistance(x, y, s) < CONFIG.pathHalfWidth + r)) return false;
+  const [cx, cy] = stageOf(g).path.at(-1);
   if (Math.hypot(x - cx, y - cy) < 55) return false;
   return !g.towers.some((t) => t.id !== ignoreId && Math.hypot(x - t.x, y - t.y) < r * 2);
 }
@@ -44,9 +49,9 @@ export const sellValue = (tower) => Math.floor(tower.invested * CONFIG.sellRefun
 
 export function spawnEnemy(g, type, { dist = 0, summoned = false } = {}) {
   const def = ENEMIES[type];
-  const scale = def.noScale ? 1 : 1 + CONFIG.hpPerWave * Math.max(0, g.wave - 1);
+  const scale = def.noScale ? stageOf(g).bossHp : stageOf(g).hp * (1 + CONFIG.hpPerWave * Math.max(0, g.wave - 1));
   const hp = Math.round(def.hp * scale);
-  const [x, y] = pointAt(def.flying ? AIR : GROUND, dist);
+  const [x, y] = pointAt(routeOf(g, { type }), dist);
   const e = {
     id: g.nextId++, type, dist, x, y, hp, maxHp: hp, status: {}, power: {},
     dead: false, revealed: false, summoned, timer: 0, shield: 0,
@@ -62,6 +67,7 @@ const OK = { ok: true };
 const COMMANDS = {
   place(g, { char, x, y }) {
     if (!Object.hasOwn(TOWERS, char)) return fail('Personagem desconhecido.');
+    if (g.squad && !g.squad.includes(char)) return fail('Fora do esquadrão.');
     if (g.towers.filter((t) => t.char === char).length >= CONFIG.maxCopies) return fail(`Limite de ${CONFIG.maxCopies} cópias.`);
     if (!canPlace(g, x, y)) return fail('Posição inválida.');
     const { cost } = TOWERS[char];
@@ -119,7 +125,7 @@ const COMMANDS = {
     g.wave += 1;
     g.waveTime = 0;
     g.phase = 'wave';
-    g.queue = WAVES[g.wave - 1]
+    g.queue = stageOf(g).waves[g.wave - 1]
       .flatMap(({ enemy, count, gap, delay }) => Array.from({ length: count }, (_, i) => ({ enemy, at: delay + i * gap })))
       .sort((a, b) => a.at - b.at);
     return OK;
@@ -130,6 +136,12 @@ export function command(g, cmd) {
   if (!cmd || !Object.hasOwn(COMMANDS, cmd.type)) return fail('Comando desconhecido.');
   if (g.phase === 'won' || g.phase === 'lost') return fail('A partida terminou.');
   return COMMANDS[cmd.type](g, cmd);
+}
+
+const healCore = (g, amount = 0) => { g.core = Math.min(CONFIG.core, g.core + amount); };
+
+function stunTower(g, t, seconds) {
+  if (!computeStats(g, t).ward && !auras(g, t).ward) t.stun = seconds;
 }
 
 function castUlt(g, t) {
@@ -162,6 +174,13 @@ function castUlt(g, t) {
       ally.stun = 0;
       ally.buffs = { ...u.buff, until: g.time + u.duration };
     }
+    healCore(g, u.heal);
+  } else if (u.kind === 'nova') {
+    for (const e of alive.filter((q) => !u.radius || dist2d(q, t) <= u.radius)) {
+      if (power) hit(e, power);
+      for (const [name, [duration, value]] of Object.entries(u.status ?? {})) applyStatus(g, e, name, duration, value);
+      if (u.push && !ENEMIES[e.type].boss) e.dist = Math.max(0, e.dist - u.push);
+    }
   } else if (u.kind === 'blizzard') {
     for (const e of alive) {
       applyStatus(g, e, 'freeze', u.duration);
@@ -183,16 +202,17 @@ function onHit(g, tower, stats, target, amount, crit) {
     if (stats.slow) applyStatus(g, e, 'slow', 1.5, stats.slow);
     if (stats.burn) applyStatus(g, e, 'burn', 3, stats.burn);
     if (stats.stunOnHit) applyStatus(g, e, 'stun', stats.stunOnHit);
+    if (stats.silence) applyStatus(g, e, 'silence', stats.silence);
   };
 
   dealDamage(g, target, amount, opts);
-  if (stats.shred) applyStatus(g, target, 'shred', stats.mark, stats.shred);
+  if (stats.shred) applyStatus(g, target, 'shred', stats.mark ?? 4, stats.shred);
   if (stats.mark) applyStatus(g, target, 'mark', stats.mark);
   if (stats.execute && wasMarked && !ENEMIES[target.type].boss && target.hp < target.maxHp * stats.execute) {
     target.hp = 0;
     target.dead = true;
   }
-  if (stats.freezeEvery && tower.shots % stats.freezeEvery === 0) applyStatus(g, target, 'freeze', 1.2);
+  if (stats.freezeEvery && tower.shots % stats.freezeEvery === 0) for (const e of [target, ...near(stats.splash ?? 0)]) applyStatus(g, e, 'freeze', 1.2);
 
   if (stats.splash) {
     emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.splash, color: TOWERS[tower.char].color });
@@ -219,7 +239,7 @@ function onHit(g, tower, stats, target, amount, crit) {
 function towerStep(g, t, dt) {
   if (g.phase === 'wave' && g.enemies.length) {
     const { cdr } = computeStats(g, t);
-    t.charge = Math.min(1, t.charge + dt / (TOWERS[t.char].ult.cooldown * (1 - cdr)));
+    t.charge = Math.min(1, t.charge + (dt * (1 + auras(g, t).auraCharge)) / (TOWERS[t.char].ult.cooldown * (1 - cdr)));
   }
   if (t.stun > 0) {
     t.stun -= dt;
@@ -270,7 +290,7 @@ function bossStep(g, e, def, dt) {
     if (e.casting > 0) {
       e.casting -= dt;
       if (e.casting <= 0) {
-        for (const t of g.towers) if (dist2d(t, e) <= def.roar.radius) t.stun = def.roar.stun;
+        for (const t of g.towers) if (dist2d(t, e) <= def.roar.radius) stunTower(g, t, def.roar.stun);
         emit(g, { kind: 'roar', x: e.x, y: e.y, radius: def.roar.radius });
       }
     } else if ((e.timer += dt) >= def.roar.every) {
@@ -288,7 +308,7 @@ function bossStep(g, e, def, dt) {
       e.timer = 0;
       def.fury.summons.forEach((type, i) => {
         // alados nascem na rota aérea, na mesma fração do trajeto que o chefe
-        const at = ENEMIES[type].flying ? (e.dist / GROUND.length) * AIR.length : e.dist;
+        const at = ENEMIES[type].flying ? (e.dist / ROUTES[g.stage].ground.length) * ROUTES[g.stage].air.length : e.dist;
         spawnEnemy(g, type, { dist: Math.max(0, at - i * 18), summoned: true });
       });
     }
@@ -299,11 +319,11 @@ function enemyStep(g, e, dt) {
   const def = ENEMIES[e.type];
   if (def.boss) bossStep(g, e, def, dt);
   if (e.status.burn > 0) dealDamage(g, e, e.power.burn * dt, { element: 'fire', raw: true });
-  else if (def.regen && !e.dead) e.hp = Math.min(e.maxHp, e.hp + def.regen * dt);
+  else if (def.regen && !e.dead && !(e.status.silence > 0)) e.hp = Math.min(e.maxHp, e.hp + def.regen * dt);
   if (e.dead) return;
 
   const stopped = e.status.freeze > 0 || e.status.stun > 0 || e.casting > 0;
-  if (def.summon && !stopped && (e.timer += dt) >= def.summon.every) {
+  if (def.summon && !stopped && !(e.status.silence > 0) && (e.timer += dt) >= def.summon.every) {
     e.timer = 0;
     spawnEnemy(g, def.summon.enemy, { dist: Math.max(0, e.dist - 20), summoned: true });
   }
@@ -313,7 +333,7 @@ function enemyStep(g, e, dt) {
     e.dist += def.speed * fury * (1 - slow) * dt;
   }
   for (const k of Object.keys(e.status)) if ((e.status[k] -= dt) <= 0) delete e.status[k];
-  [e.x, e.y] = pointAt(routeOf(e), e.dist);
+  [e.x, e.y] = pointAt(routeOf(g, e), e.dist);
 }
 
 function onDeath(g, e) {
@@ -323,7 +343,7 @@ function onDeath(g, e) {
   emit(g, { kind: 'death', x: e.x, y: e.y, color: def.color, radius: def.size });
   if (def.explode) {
     emit(g, { kind: 'boom', x: e.x, y: e.y, radius: def.explode.radius, color: def.color });
-    for (const t of g.towers) if (dist2d(t, e) <= def.explode.radius) t.stun = def.explode.stun;
+    for (const t of g.towers) if (dist2d(t, e) <= def.explode.radius) stunTower(g, t, def.explode.stun);
   }
   if (def.split) {
     for (let i = 0; i < def.split.count; i++) {
@@ -353,7 +373,7 @@ export function step(g, dt) {
   const dead = [];
   for (const e of g.enemies) {
     if (e.dead) dead.push(e);
-    else if (e.dist >= routeOf(e).length) {
+    else if (e.dist >= routeOf(g, e).length) {
       g.core = Math.max(0, g.core - ENEMIES[e.type].leak);
       emit(g, { kind: 'leak', x: e.x, y: e.y, value: ENEMIES[e.type].leak });
     } else alive.push(e);
@@ -365,8 +385,9 @@ export function step(g, dt) {
     g.phase = 'lost';
   } else if (g.phase === 'wave' && !g.queue.length && !g.enemies.length) {
     g.gold += CONFIG.waveBonus(g.wave);
+    healCore(g, Math.max(0, ...g.towers.map((t) => computeStats(g, t).coreHeal ?? 0)));
     g.projectiles = [];
     for (const t of g.towers) t.stun = 0;
-    g.phase = g.wave >= WAVES.length ? 'won' : 'build';
+    g.phase = g.wave >= stageOf(g).waves.length ? 'won' : 'build';
   }
 }

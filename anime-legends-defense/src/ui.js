@@ -1,20 +1,20 @@
 // HUD, entrada e laço principal. Toda ação do jogador passa por command().
-import { createGame, command, step, canPlace, upgradeCost, sellValue } from './sim.js';
+import { createGame, stageOf, command, step, canPlace, upgradeCost, sellValue } from './sim.js';
 import { computeStats } from './combat.js';
-import { TOWERS, ENEMIES, WAVES, WAVE_HINTS, CONFIG, PRIORITIES, MAP } from './data.js';
-import { draw, drawHero, drawEnemy, resetEffects, RARITY } from './render.js';
+import { TOWERS, ENEMIES, STAGES, CONFIG, PRIORITIES, MAP } from './data.js';
+import { draw, drawEnemy, resetEffects, RARITY } from './render.js';
 import { ICONS, ROLES } from './icons.js';
-import { faceUrl } from './sprites.js';
+import { sprite } from './sprites.js';
+import { portrait, badge, roleMark, pct, traitList, bars, head, ultLine, heroSheet, playDemo, starRow, GEM } from './sheet.js';
+import { openHub, closeHub, finish, save } from './hub.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
-const SAVE_KEY = 'ald.best.v1';
 const PRIORITY_NAMES = { first: 'Primeiro', last: 'Último', strongest: 'Mais forte (tipo)', weakest: 'Mais fraco', boss: 'Chefe', closest: 'Mais próximo', highestHp: 'Mais vida (agora)' };
-const CHARS = Object.keys(TOWERS);
 const ULT_KEYS = 'qwertyuiop';
 
-let g = createGame();
+let g = createGame({ squad: save.squad });
 let view = { selected: null, placing: null, moving: null, ghost: null, showNumbers: true, cam: null };
 
 // Encaixa a área jogável no espaço livre entre o HUD (topo) e a bandeja (base).
@@ -80,99 +80,6 @@ function act(cmd) {
   return r.ok;
 }
 
-function loadBest() {
-  try {
-    const best = JSON.parse(localStorage.getItem(SAVE_KEY));
-    return best && Number.isInteger(best.wave) && Number.isFinite(best.core) ? best : null;
-  } catch {
-    return null;
-  }
-}
-function saveBest(result) {
-  const best = loadBest();
-  const better = !best || result.wave > best.wave || (result.wave === best.wave && result.core > best.core);
-  if (!better) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(result)); } catch { /* armazenamento indisponível: só não guarda o recorde */ }
-}
-function showBest() {
-  const best = loadBest();
-  $('best').textContent = best ? `Seu recorde: ${best.won ? 'vitória' : `onda ${best.wave}`} · núcleo ${best.core}` : '';
-}
-
-function portrait(char) {
-  const img = new Image();
-  img.className = 'face';
-  img.alt = '';
-  img.draggable = false;
-  img.src = faceUrl(char);
-  return img;
-}
-const badge = (r) => `<span class="rar" style="--r:${RARITY[r].color}" role="img" aria-label="${RARITY[r].name}">${RARITY[r].short}</span>`;
-
-const roleMark = (char) => {
-  const role = ROLES[TOWERS[char].classes[0]];
-  return `<span class="role" style="--k:${role.color}">${role.icon}</span>`;
-};
-
-const pct = (v) => `${Math.round(v * 100)}%`;
-// O que o herói faz, lido dos atributos atuais: melhorias aparecem aqui sem texto extra.
-function traits(s) {
-  return [
-    s.mark && ['mark', `Marca: alvo recebe +${pct(CONFIG.markBonus)} de dano`],
-    s.shred && ['stun', `Corrói ${pct(s.shred)} da armadura`],
-    s.vsMarked && ['hunt', `+${pct(s.vsMarked)} de dano em marcados`],
-    s.bossDamage && ['boss', `+${pct(s.bossDamage)} de dano em chefes`],
-    s.execute && ['hunt', `Elimina marcados abaixo de ${pct(s.execute)} de vida`],
-    s.spread && ['jump', `Em marcados, salta aos próximos (${pct(s.echo)} do dano)`],
-    s.splash && ['splash', 'Explosão em área'],
-    s.burn && ['burn', 'Queima e bloqueia a cura'],
-    s.slow && ['slow', `Reduz ${pct(s.slow)} da velocidade`],
-    s.freezeEvery && ['blizzard', `Congela a cada ${s.freezeEvery} golpes`],
-    s.stunOnHit && ['stun', 'Atordoa ao acertar'],
-    s.auraRate && ['aura', `Aliados próximos atacam ${pct(s.auraRate)} mais rápido`],
-    s.targets && ['multi', `Atinge ${s.targets} alvos por vez`],
-    s.detectAura ? ['eye', 'Revela invisíveis para todos'] : s.detect && ['eye', 'Enxerga invisíveis'],
-    s.air ? ['air', 'Acerta voadores'] : ['noair', 'Não acerta voadores', true],
-  ].filter(Boolean);
-}
-const traitList = (s) => traits(s).map(([icon, text, bad]) => `<li${bad ? ' class="bad"' : ''}>${ICONS[icon]}${text}</li>`).join('');
-const BARS = [['Dano', 'damage', 100, (v) => Math.round(v)], ['Cadência', 'rate', 3, (v) => `${v.toFixed(2)}/s`], ['Alcance', 'range', 240, (v) => Math.round(v)]];
-const bars = (s) => BARS.map(([name, k, max, show]) => `<dt>${name}</dt><dd><i style="width:${Math.min(100, (s[k] / max) * 100)}%"></i></dd><dd>${show(s[k])}</dd>`).join('');
-const head = (char, sub) => {
-  const def = TOWERS[char];
-  const role = ROLES[def.classes[0]];
-  return `<header style="--r:${RARITY[def.rarity].color}"><span id="face"></span><div><h2>${def.name}</h2><small>${sub}</small></div>${badge(def.rarity)}<button id="close" aria-label="Fechar">${ICONS.close}</button></header>
-    <p class="does" style="--k:${role.color}">${roleMark(char)}<span><b>${role.label}</b>${role.does}</span></p>`;
-};
-const ultLine = (def) => `<p class="ultline" style="--c:${def.color}"><span class="sigil"><span>${ICONS[def.ult.kind]}</span></span><span><b>${def.ult.name}</b>${def.ult.desc}</span></p>`;
-
-// Ficha do herói escolhido na bandeja, antes de posicionar.
-function buildPreview(char) {
-  const def = TOWERS[char];
-  $('panel').innerHTML = `${head(char, def.title)}
-    <canvas id="demo" style="--c:${def.color}" aria-hidden="true"></canvas>
-    <ul class="traits">${traitList(def.stats)}</ul>
-    <dl class="bars" style="--c:${def.color}">${bars(def.stats)}</dl>
-    ${ultLine(def)}
-    <p id="buy"></p>`;
-  $('face').append(portrait(char));
-  $('close').onclick = cancelModes;
-}
-// Demonstração em laço: parado, ataque, suprema.
-function playDemo(char, now) {
-  const demo = $('demo');
-  if (!demo?.clientWidth) return;
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  const [w, h] = [demo.clientWidth, demo.clientHeight];
-  if (demo.width !== Math.round(w * dpr)) { demo.width = Math.round(w * dpr); demo.height = Math.round(h * dpr); }
-  const t = calm.matches ? 0 : (now / 1000) % 4;
-  const frame = t < 1 ? 'idle' : t < 1.45 ? 'attack' : t < 2 ? 'idle' : t < 2.45 ? 'attack' : t < 2.8 ? 'idle' : 'ult';
-  const c = demo.getContext('2d');
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.clearRect(0, 0, w, h);
-  drawHero(c, char, w / 2, h - 16, { frame, now: now / 1000 });
-}
-
 function cancelModes() {
   view.placing = view.moving = view.ghost = null;
 }
@@ -183,27 +90,33 @@ function choose(char) {
   view.selected = null;
 }
 
-CHARS.forEach((char, i) => {
-  const def = TOWERS[char];
-  const b = document.createElement('button');
-  b.className = 'card';
-  b.id = `card-${char}`;
-  b.style.setProperty('--c', def.color);
-  b.style.setProperty('--r', RARITY[def.rarity].color);
-  const role = ROLES[def.classes[0]];
-  b.title = `${def.name}: ${role.does} (tecla ${i + 1})`;
-  b.append(portrait(char));
-  b.insertAdjacentHTML('beforeend', `${roleMark(char)}${badge(def.rarity)}<span class="n">${def.name}<small>${role.label}</small></span><span class="pips">${'<i></i>'.repeat(CONFIG.maxCopies)}</span><span class="p"><i></i>${ICONS.gold}<b>${def.cost}</b></span><span class="state sr"></span>`);
-  b.onclick = () => {
-    choose(char);
-    if (b.classList.contains('poor')) pulse(b, 'shake');
-  };
-  $('squad').append(b);
-  const li = document.createElement('li');
-  li.append(portrait(char));
-  li.insertAdjacentHTML('beforeend', `${roleMark(char)}<b>${def.name}</b><small style="color:${role.color}">${role.label}</small>`);
-  $('lineup').append(li);
-});
+// A bandeja mostra só o esquadrão desta partida.
+function buildSquad() {
+  $('squad').replaceChildren(...g.squad.map((char, i) => {
+    const def = TOWERS[char];
+    const role = ROLES[def.classes[0]];
+    const b = document.createElement('button');
+    b.className = 'card';
+    b.id = `card-${char}`;
+    b.style.setProperty('--c', def.color);
+    b.style.setProperty('--r', RARITY[def.rarity].color);
+    b.title = `${def.name}: ${role.does} (tecla ${i + 1})`;
+    b.append(portrait(char));
+    b.insertAdjacentHTML('beforeend', `${roleMark(char)}${badge(def.rarity)}<span class="n">${def.name}<small>${role.label}</small></span><span class="pips">${'<i></i>'.repeat(CONFIG.maxCopies)}</span><span class="p"><i></i>${ICONS.gold}<b>${def.cost}</b></span><span class="state sr"></span>`);
+    b.onclick = () => {
+      choose(char);
+      if (b.classList.contains('poor')) pulse(b, 'shake');
+    };
+    sprite(char, 'idle'); // já carrega os quadros
+    return b;
+  }));
+}
+
+function buildPreview(char) {
+  $('panel').innerHTML = `${heroSheet(char, g.stars[char])}<p id="buy"></p>`;
+  $('face').append(portrait(char));
+  $('panel').querySelector('.close').onclick = cancelModes;
+}
 
 function buildPanel(t) {
   const panel = $('panel');
@@ -211,7 +124,7 @@ function buildPanel(t) {
   const cost = upgradeCost(t);
   const options = cost === null ? [] : t.level === 1 ? [[null, def.upgrades[0]]] : Object.entries(def.branches);
   panel.innerHTML = `
-    ${head(t.char, `Nível ${t.level}${t.branch ? `, ${def.branches[t.branch].name}` : ''}`)}
+    ${head(t.char, `Nível ${t.level}${t.branch ? `, ${def.branches[t.branch].name}` : ''}${starRow(g.stars[t.char])}`)}
     <ul class="traits" id="traits"></ul>
     <dl class="bars" id="stats" style="--c:${def.color}"></dl>
     <p class="hint" id="total"></p>
@@ -220,7 +133,7 @@ function buildPanel(t) {
     ${ultLine(def)}
     <div class="row"><button id="move">Reposicionar</button><button id="sell" class="danger">Vender (+${sellValue(t)})</button></div>`;
   $('face').append(portrait(t.char));
-  $('close').onclick = () => { view.selected = null; };
+  panel.querySelector('.close').onclick = () => { view.selected = null; };
   $('prio').value = t.priority;
   $('prio').onchange = (e) => act({ type: 'priority', id: t.id, value: e.target.value });
   for (const b of panel.querySelectorAll('.up')) b.onclick = () => act({ type: 'upgrade', id: t.id, branch: b.dataset.branch || undefined });
@@ -229,7 +142,7 @@ function buildPanel(t) {
 }
 
 function buildWaveInfo() {
-  const next = WAVES[g.phase === 'build' ? g.wave : g.wave - 1];
+  const next = stageOf(g).waves[g.phase === 'build' ? g.wave : g.wave - 1];
   if (!next) return;
   const n = g.phase === 'build' ? g.wave + 1 : g.wave;
   $('wavetitle').textContent = g.phase === 'build' ? `Próxima: onda ${n}` : `Onda ${n} em combate`;
@@ -265,28 +178,49 @@ function buildUlts() {
   }));
 }
 
+// Dica do primeiro tipo de inimigo que ainda não apareceu nesta fase.
+function waveTip(n) {
+  const { waves } = stageOf(g);
+  const seen = new Set(waves.slice(0, n - 1).flat().map((q) => q.enemy));
+  const fresh = waves[n - 1]?.find((q) => !seen.has(q.enemy) && ENEMIES[q.enemy].tip);
+  return fresh ? ENEMIES[fresh.enemy].tip : '';
+}
+const wavesWon = () => (g.phase === 'won' || g.phase === 'build' ? g.wave : g.wave - 1);
+
 function showResult() {
   const won = g.phase === 'won';
-  saveBest({ wave: g.wave, core: g.core, won });
+  const stage = stageOf(g);
+  const { gems, stars, reward } = finish(g, { won, waves: wavesWon(), core: g.core });
+  const next = won ? STAGES[STAGES.indexOf(stage) + 1] : null;
   $('r-title').textContent = won ? 'Vitória' : 'O núcleo caiu';
-  $('r-text').textContent = won ? `O Véu recuou. Núcleo restante: ${g.core}/${CONFIG.core}.` : `Você chegou à onda ${g.wave} de ${WAVES.length}. ${WAVE_HINTS[g.wave] ?? 'Ajuste a composição e tente de novo.'}`;
+  $('r-stars').innerHTML = won ? [0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">★</i>`).join('') : '';
+  $('r-text').textContent = won ? `${stage.name}. Núcleo restante: ${g.core}/${CONFIG.core}.` : `${stage.name}, onda ${g.wave} de ${stage.waves.length}. ${waveTip(g.wave) || 'Ajuste o esquadrão e tente de novo.'}`;
+  $('r-gems').innerHTML = `${GEM}+${gems}`;
+  $('r-reward').hidden = !reward;
+  if (reward) {
+    $('r-reward').innerHTML = `<span><small>Nova torre liberada</small><b>${TOWERS[reward].name}</b>Coloque no esquadrão em Heróis.</span>`;
+    $('r-reward').prepend(portrait(reward));
+  }
   const total = g.towers.reduce((s, t) => s + t.damageDone, 0) || 1;
   $('r-stats').innerHTML = `<li><span>Inimigos derrotados</span><b>${g.kills}</b></li>` + [...g.towers]
-    .sort((a, b) => b.damageDone - a.damageDone)
+    .sort((a, b) => b.damageDone - a.damageDone).slice(0, 5)
     .map((t) => `<li><span>${TOWERS[t.char].name}</span><b>${Math.round((t.damageDone / total) * 100)}% do dano</b></li>`).join('');
+  $('next').hidden = !next;
+  $('next').onclick = () => startStage(next.id);
+  $('again').classList.toggle('big', !next);
   $('result').hidden = false;
 }
 
 function hud() {
   $('core').textContent = `${g.core}/${CONFIG.core}`;
   $('gold').textContent = g.gold;
-  $('wave').textContent = `${g.wave}/${WAVES.length}`;
+  $('wave').textContent = `${g.wave}/${stageOf(g).waves.length}`;
   $('corebar').style.width = `${(g.core / CONFIG.core) * 100}%`;
   if (g.core < shown.core) pulse($('core').parentElement, 'hurt');
   if (g.gold > shown.gold + 60) reward(`+${g.gold - shown.gold}`);
   if (g.gold !== shown.gold) pulse($('gold'), 'bump');
   Object.assign(shown, { core: g.core, gold: g.gold });
-  for (const char of CHARS) {
+  for (const char of g.squad) {
     const card = $(`card-${char}`);
     const copies = g.towers.filter((t) => t.char === char).length;
     const full = copies >= CONFIG.maxCopies;
@@ -303,7 +237,7 @@ function hud() {
   $('start').disabled = g.phase !== 'build';
   const startLabel = g.phase === 'build' ? `Iniciar onda ${g.wave + 1}` : 'Em combate';
   if ($('start').textContent !== startLabel) $('start').textContent = startLabel;
-  $('tip').textContent = g.towers.length ? WAVE_HINTS[g.phase === 'build' ? g.wave + 1 : g.wave] ?? '' : 'Posicione seus heróis no mapa.';
+  $('tip').textContent = g.phase !== 'build' ? '' : g.towers.length ? waveTip(g.wave + 1) : 'Posicione seus heróis no mapa.';
   if (shown.paused !== paused) {
     shown.paused = paused;
     $('pause').innerHTML = paused ? ICONS.play : ICONS.pause;
@@ -405,22 +339,43 @@ $('start').onclick = () => act({ type: 'startWave' });
 $('pause').onclick = () => { paused = !paused; };
 $('speed').onclick = () => { speed = (speed % 3) + 1; };
 $('numbers').onchange = (e) => { view.showNumbers = e.target.checked; };
-$('play').onclick = () => { started = true; $('menu').hidden = true; fit(); };
-$('again').onclick = () => {
-  g = createGame();
+
+function startStage(stage) {
+  g = createGame({ stage, squad: [...save.squad], stars: { ...save.owned } });
   view = { ...view, selected: null, placing: null, moving: null, ghost: null };
+  begin();
+}
+function begin() {
   panelKey = ultKey = waveKey = '';
   delete shown.core;
   delete shown.gold;
-  ended = false;
-  paused = false;
+  ended = paused = false;
+  started = true;
+  acc = 0;
   resetEffects();
+  buildSquad();
+  closeHub();
   $('result').hidden = true;
+  fit();
+}
+function toHub(tab) {
+  started = false;
+  paused = false;
+  $('paused').hidden = true;
+  $('result').hidden = true;
+  openHub(tab);
+}
+$('again').onclick = () => startStage(g.stage);
+$('stages').onclick = () => toHub('fases');
+$('leave').onclick = () => {
+  const { gems } = finish(g, { won: false, waves: wavesWon(), core: g.core });
+  if (gems) toast(`+${gems} cristais pelas ondas vencidas`);
+  toHub('fases');
 };
 addEventListener('keydown', (e) => {
   if (!started || e.repeat || e.target.tagName === 'SELECT') return;
   const n = Number(e.key);
-  if (n >= 1 && n <= CHARS.length) choose(CHARS[n - 1]);
+  if (n >= 1 && n <= g.squad.length) choose(g.squad[n - 1]);
   else if (ULT_KEYS.includes(e.key.toLowerCase())) $('ults').children[ULT_KEYS.indexOf(e.key.toLowerCase())]?.click();
   else if (e.key === 'Escape') { cancelModes(); view.selected = null; }
   else if (e.code === 'Space') {
@@ -444,10 +399,12 @@ function frame(now) {
     }
   }
   if (g.phase === 'build' && $('auto').checked && started && !paused && g.wave > 0) command(g, { type: 'startWave' });
-  hud();
-  if (view.placing) playDemo(view.placing, now);
-  draw(ctx, g, view, paused ? 0 : dt, g.time);
-  if (!ended && (g.phase === 'won' || g.phase === 'lost')) {
+  if (started) {
+    hud();
+    if (view.placing) playDemo($('panel').querySelector('.demo'), view.placing, now);
+    draw(ctx, g, view, paused ? 0 : dt, g.time);
+  }
+  if (started && !ended && (g.phase === 'won' || g.phase === 'lost')) {
     ended = true;
     showResult();
   }
@@ -457,10 +414,10 @@ function frame(now) {
 // preserva a partida quando a página é republicada no claude.ai
 window.claude?.hot?.snapshot(() => ({ g, started }));
 const boot = (data) => {
-  if (data?.g?.towers?.every((t) => Object.hasOwn(TOWERS, t.char))) { g = data.g; started = data.started; $('menu').hidden = started; }
-  showBest();
-  fit();
+  const known = data?.started && STAGES.some((q) => q.id === data.g?.stage) && data.g.squad?.every((c) => Object.hasOwn(TOWERS, c)) && data.g.towers?.every((t) => Object.hasOwn(TOWERS, t.char));
+  if (known) { g = data.g; begin(); } else openHub('fases');
   requestAnimationFrame(frame);
 };
+addEventListener('ald:play', (e) => startStage(e.detail));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data);

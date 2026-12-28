@@ -1,12 +1,16 @@
 // Desenho em canvas. Só lê o estado; efeitos visuais vivem aqui, não na simulação.
-import { MAP, TOWERS, ENEMIES, CONFIG, WAVES } from './data.js';
-import { GROUND, AIR, pointAt, computeStats, pickTarget } from './combat.js';
-import { SPRITES, FOX } from './sprites.js';
+import { MAP, TOWERS, ENEMIES, CONFIG } from './data.js';
+import { stageOf } from './sim.js';
+import { THEMES } from './themes.js';
+import { ROUTES, pointAt, computeStats, pickTarget } from './combat.js';
+import { sprite, FOX } from './sprites.js';
 
 export const RARITY = {
+  rare: { name: 'Raro', short: 'R', color: '#4d9bff' },
   epic: { name: 'Épico', short: 'SR', color: '#a866f5' },
   legendary: { name: 'Lendário', short: 'SSR', color: '#eaa93a' },
-  secret: { name: 'Secreto', short: 'UR', color: '#4fce6a' },
+  mythic: { name: 'Mítico', short: 'UR', color: '#35c98a' },
+  secret: { name: 'Secreto', short: '???', color: '#ff4d7e' },
 };
 const INK = '#161226';
 
@@ -37,7 +41,10 @@ const oval = (c, x, y, rx, ry, fill) => {
 };
 
 // Cenário pintado uma vez por tamanho de tela. Cobre a tela toda; a área jogável fica no centro.
-function drawBackdrop(cam) {
+export function drawBackdrop(cam, stage) {
+  const look = THEMES[stage.id];
+  const { path } = stage;
+  const { ground } = ROUTES[stage.id];
   const canvas = document.createElement('canvas');
   canvas.width = cam.w;
   canvas.height = cam.h;
@@ -49,8 +56,8 @@ function drawBackdrop(cam) {
   const y1 = y0 + cam.h / cam.s;
   let s = 11;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const roadPoints = Array.from({ length: Math.ceil(GROUND.length / 12) }, (_, i) => pointAt(GROUND, i * 12));
-  const roadDist = (x, y) => Math.min(x < 0 ? Math.abs(y - MAP.path[0][1]) : Infinity, ...roadPoints.map(([px, py]) => Math.hypot(px - x, py - y)));
+  const roadPoints = Array.from({ length: Math.ceil(ground.length / 12) }, (_, i) => pointAt(ground, i * 12));
+  const roadDist = (x, y) => Math.min(x < 0 ? Math.abs(y - path[0][1]) : Infinity, ...roadPoints.map(([px, py]) => Math.hypot(px - x, py - y)));
   const blob = (x, y, r, color, squash = 0.7) => {
     c.beginPath();
     for (let a = 0; a < 10; a++) {
@@ -62,15 +69,15 @@ function drawBackdrop(cam) {
     c.fill();
   };
 
-  c.fillStyle = '#5c9447';
+  c.fillStyle = look.ground;
   c.fillRect(x0, y0, x1 - x0, y1 - y0);
   const area = (x1 - x0) * (y1 - y0);
-  for (let i = 0; i < area / 3200; i++) blob(x0 + rnd() * (x1 - x0), y0 + rnd() * (y1 - y0), 14 + rnd() * 44, ['rgba(140,190,80,.30)', 'rgba(62,122,64,.30)', 'rgba(182,208,94,.16)'][i % 3]);
+  for (let i = 0; i < area / 3200; i++) blob(x0 + rnd() * (x1 - x0), y0 + rnd() * (y1 - y0), 14 + rnd() * 44, look.patches[i % 3]);
   c.lineCap = 'round';
   for (let i = 0; i < area / 260; i++) {
     const x = x0 + rnd() * (x1 - x0);
     const y = y0 + rnd() * (y1 - y0);
-    c.strokeStyle = rnd() < 0.55 ? 'rgba(178,220,104,.55)' : 'rgba(42,92,56,.5)';
+    c.strokeStyle = look.tufts[rnd() < 0.55 ? 0 : 1];
     c.lineWidth = 1.3;
     c.beginPath();
     c.moveTo(x, y);
@@ -81,8 +88,8 @@ function drawBackdrop(cam) {
   // calçamento de pedra
   const road = (width, color, dy = 0) => {
     c.beginPath();
-    c.moveTo(x0 - 20, MAP.path[0][1] + dy);
-    MAP.path.forEach(([x, y]) => c.lineTo(x, y + dy));
+    c.moveTo(x0 - 20, path[0][1] + dy);
+    path.forEach(([x, y]) => c.lineTo(x, y + dy));
     c.strokeStyle = color;
     c.lineWidth = width;
     c.lineJoin = 'round';
@@ -90,15 +97,15 @@ function drawBackdrop(cam) {
   };
   const w = CONFIG.pathHalfWidth * 2;
   road(w + 12, 'rgba(30,50,30,.35)', 5);
-  road(w + 8, '#8d7a62');
-  road(w + 2, '#e9d3a8');
-  road(w - 8, '#cfb185');
-  for (let d = -x0 > 30 ? x0 : -30; d < GROUND.length; d += 15) {
-    const [x, y] = d < 0 ? [MAP.path[0][0] + d, MAP.path[0][1]] : pointAt(GROUND, d);
-    for (const [ox, oy] of [[-9, -8], [8, -3], [-5, 9]]) blob(x + ox + rnd() * 4, y + oy + rnd() * 4, 6 + rnd() * 3.5, ['#dcc296', '#e6cfa4', '#c9ab80', '#d5b98e'][Math.floor(rnd() * 4)], 0.8);
+  road(w + 8, look.road[0]);
+  road(w + 2, look.road[1]);
+  road(w - 8, look.road[2]);
+  for (let d = -x0 > 30 ? x0 : -30; d < ground.length; d += 15) {
+    const [x, y] = d < 0 ? [path[0][0] + d, path[0][1]] : pointAt(ground, d);
+    for (const [ox, oy] of [[-9, -8], [8, -3], [-5, 9]]) blob(x + ox + rnd() * 4, y + oy + rnd() * 4, 6 + rnd() * 3.5, look.stones[Math.floor(rnd() * 4)], 0.8);
   }
 
-  const bush = (x, y, k, tones = ['#2f6b45', '#448a4a', '#69ab52', '#94c95c']) => {
+  const bush = (x, y, k, tones = look.foliage) => {
     blob(x + 5 * k, y + 8 * k, 20 * k, 'rgba(14,36,30,.35)', 0.45);
     tones.forEach((color, layer) => {
       for (let i = 0; i < 7 - layer; i++) blob(x + (rnd() - 0.5) * (30 - layer * 7) * k - layer * 2 * k, y - layer * 6 * k + (rnd() - 0.5) * 8 * k, (11 - layer * 1.8) * k, color, 0.85);
@@ -106,11 +113,52 @@ function drawBackdrop(cam) {
   };
   const rock = (x, y, k) => {
     blob(x + 5 * k, y + 9 * k, 22 * k, 'rgba(14,36,30,.35)', 0.4);
-    poly(c, [[x - 20 * k, y + 9 * k], [x - 15 * k, y - 9 * k], [x - 2 * k, y - 18 * k], [x + 14 * k, y - 10 * k], [x + 21 * k, y + 8 * k], [x + 4 * k, y + 13 * k]], '#737089');
-    poly(c, [[x - 15 * k, y - 9 * k], [x - 2 * k, y - 18 * k], [x + 14 * k, y - 10 * k], [x + 1 * k, y - 3 * k]], '#a7a3b6');
-    poly(c, [[x + 1 * k, y - 3 * k], [x + 14 * k, y - 10 * k], [x + 21 * k, y + 8 * k], [x + 4 * k, y + 13 * k]], '#5d5a75');
+    poly(c, [[x - 20 * k, y + 9 * k], [x - 15 * k, y - 9 * k], [x - 2 * k, y - 18 * k], [x + 14 * k, y - 10 * k], [x + 21 * k, y + 8 * k], [x + 4 * k, y + 13 * k]], look.rock[1]);
+    poly(c, [[x - 15 * k, y - 9 * k], [x - 2 * k, y - 18 * k], [x + 14 * k, y - 10 * k], [x + 1 * k, y - 3 * k]], look.rock[2]);
+    poly(c, [[x + 1 * k, y - 3 * k], [x + 14 * k, y - 10 * k], [x + 21 * k, y + 8 * k], [x + 4 * k, y + 13 * k]], look.rock[0]);
   };
-  const petals = ['#a9457f', '#d9689e', '#f092bb', '#fbc3d9'];
+  const shadow = (x, y, k) => blob(x + 5 * k, y + 9 * k, 18 * k, 'rgba(10,12,30,.4)', 0.4);
+  const crystal = (x, y, k) => {
+    shadow(x, y, k);
+    const [dark, mid, light] = look.crystal;
+    for (const [dx, h, wd] of [[-11, 22, 6], [10, 26, 7], [0, 42, 9]]) {
+      const [bx, by] = [x + dx * k, y + 8 * k];
+      poly(c, [[bx - wd * k, by - 5 * k], [bx, by - h * k], [bx, by], [bx - wd * 0.5 * k, by]], light);
+      poly(c, [[bx + wd * k, by - 5 * k], [bx, by - h * k], [bx, by], [bx + wd * 0.5 * k, by]], dark);
+      poly(c, [[bx - wd * 0.3 * k, by - 6 * k], [bx, by - h * 0.9 * k], [bx + wd * 0.25 * k, by - 6 * k]], mid);
+    }
+  };
+  const pine = (x, y, k) => {
+    shadow(x, y, k);
+    poly(c, [[x - 3 * k, y + 9 * k], [x - 3 * k, y - 6 * k], [x + 3 * k, y - 6 * k], [x + 3 * k, y + 9 * k]], '#4a3a44');
+    for (let i = 0; i < 3; i++) {
+      const [top, wd] = [y - (22 + i * 13) * k, (19 - i * 4) * k];
+      poly(c, [[x - wd, top + 22 * k], [x, top], [x + wd, top + 22 * k], [x, top + 17 * k]], look.foliage[i]);
+      poly(c, [[x - wd * 0.55, top + 11 * k], [x, top], [x + wd * 0.4, top + 9 * k], [x, top + 12 * k]], look.foliage[3]);
+    }
+  };
+  const dead = (x, y, k) => {
+    shadow(x, y, k);
+    c.strokeStyle = look.foliage[0];
+    for (const [x1, y1, x2, y2, lw] of [[0, 9, 1, -20, 6], [1, -10, -14, -30, 3.5], [1, -16, 14, -36, 3.5], [1, -20, -3, -42, 3], [-8, -22, -18, -24, 2], [9, -28, 19, -30, 2]]) {
+      c.lineWidth = lw * k;
+      c.beginPath(); c.moveTo(x + x1 * k, y + y1 * k); c.lineTo(x + x2 * k, y + y2 * k); c.stroke();
+    }
+  };
+  const pillar = (x, y, k) => {
+    shadow(x, y, k);
+    const h = (30 + rnd() * 26) * k;
+    poly(c, [[x - 11 * k, y + 9 * k], [x - 11 * k, y + 2 * k], [x + 11 * k, y + 2 * k], [x + 11 * k, y + 9 * k]], look.rock[1]);
+    poly(c, [[x - 7 * k, y + 2 * k], [x - 7 * k, y - h], [x + 7 * k, y - h - 4 * k], [x + 7 * k, y + 2 * k]], look.rock[2]);
+    poly(c, [[x + 2 * k, y + 2 * k], [x + 2 * k, y - h - 1 * k], [x + 7 * k, y - h - 4 * k], [x + 7 * k, y + 2 * k]], look.rock[1]);
+  };
+  // poça de lava, gelo ou energia
+  const pool = (x, y, k) => {
+    blob(x, y, 34 * k, look.pool[0], 0.55);
+    blob(x, y, 27 * k, look.pool[1], 0.5);
+    blob(x - 3 * k, y - 2 * k, 14 * k, look.pool[2], 0.45);
+  };
+  const PROPS = { bush, rock, crystal, pine, dead, pillar, pool };
   const lantern = (x, y) => {
     blob(x + 3, y + 3, 13, 'rgba(14,36,30,.35)', 0.4);
     const glow = c.createRadialGradient(x, y - 20, 2, x, y - 20, 34);
@@ -139,29 +187,28 @@ function drawBackdrop(cam) {
   }
   props.sort((a, b) => a[1] - b[1]);
   for (const [x, y, k, kind] of props) {
-    if (kind < 0.16) rock(x, y, k);
-    else if (x > 720 && y < 90) bush(x, y, k * 1.2, petals);
-    else bush(x, y, k);
+    if (look.accent && x > 720 && y < 90) { bush(x, y, k * 1.2, look.accent); continue; }
+    let pick = kind;
+    for (const [name, share] of look.props) if ((pick -= share) < 0) { PROPS[name](x, y, k); break; }
   }
-  // marcos do Reino Verde
-  const tx = 800;
-  const ty = 58;
+  const torii = (tx, ty) => {
   c.outline = 2;
   for (const dx of [-30, 30]) poly(c, [[tx + dx - 5, ty + 34], [tx + dx - 4, ty - 38], [tx + dx + 4, ty - 38], [tx + dx + 5, ty + 34]], '#c4453f');
   poly(c, [[tx - 40, ty - 26], [tx + 40, ty - 26], [tx + 40, ty - 18], [tx - 40, ty - 18]], '#c4453f');
   poly(c, [[tx - 52, ty - 50], [tx, ty - 44], [tx + 52, ty - 50], [tx + 47, ty - 37], [tx - 47, ty - 37]], '#3a2c4a');
   c.outline = 0;
-  lantern(340, 62);
-  lantern(905, 300);
+  };
+  for (const [x, y] of look.torii) torii(x, y);
+  for (const [x, y] of look.lanterns) lantern(x, y);
   for (let i = 0; i < area / 2600; i++) {
     const x = x0 + rnd() * (x1 - x0);
     const y = y0 + rnd() * (y1 - y0);
     if (roadDist(x, y) < 40) continue;
-    const color = ['#f4eee0', '#f3b7d2', '#f7dc7c'][i % 3];
+    const color = look.motes[i % 3];
     for (let k = 0; k < 3; k++) circle(c, x + rnd() * 11, y + rnd() * 8, 1.7, color);
   }
 
-  const [cx, cy] = MAP.path.at(-1);
+  const [cx, cy] = path.at(-1);
   blob(cx + 4, cy + 22, 46, 'rgba(14,36,30,.4)', 0.45);
   c.outline = 2;
   oval(c, cx, cy + 18, 42, 18, '#5a5578');
@@ -185,7 +232,9 @@ function drawBackdrop(cam) {
 
 // Fenda de entrada, setas de fluxo e (só quando há voadores) a rota aérea.
 function drawRoutes(c, g, now) {
-  const [sx, sy] = MAP.path[0];
+  const stage = stageOf(g);
+  const { ground: GROUND, air: AIR } = ROUTES[g.stage];
+  const [sx, sy] = stage.path[0];
   for (let i = 0; i < 3; i++) oval(c, sx + 8, sy, 16 - i * 4 + Math.sin(now * 3 + i) * 2, 34 - i * 8, ['rgba(125,60,190,.45)', '#7a35b8', '#1b0b30'][i]);
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -204,13 +253,13 @@ function drawRoutes(c, g, now) {
     c.stroke();
     c.restore();
   }
-  const wave = WAVES[g.phase === 'build' ? g.wave : g.wave - 1];
+  const wave = stage.waves[g.phase === 'build' ? g.wave : g.wave - 1];
   if (!wave?.some(({ enemy }) => ENEMIES[enemy].flying) && !g.enemies.some((e) => ENEMIES[e.type].flying)) return;
   for (let d = (now * 40) % 30; d < AIR.length - 30; d += 30) oval(c, ...pointAt(AIR, d), 2.2, 2.2, 'rgba(150,240,225,.55)');
 }
 
 function drawCore(c, g, now) {
-  const [x, y] = MAP.path.at(-1);
+  const [x, y] = stageOf(g).path.at(-1);
   const hurt = g.core / CONFIG.core;
   const color = hurt > 0.5 ? '#b58cff' : hurt > 0.25 ? '#e8b84b' : '#e5556f';
   c.strokeStyle = color;
@@ -234,7 +283,7 @@ const facing = new Map();
 
 // (x, y) é o ponto dos pés. frame: idle | attack | ult.
 export function drawHero(c, char, x, y, { frame = 'idle', now = 0, flip = false, push = 0 } = {}) {
-  const { img, box: [w, h, ax, ay] } = SPRITES[char][frame];
+  const { img, box: [w, h, ax, ay] } = sprite(char, frame);
   if (!img.complete || !img.naturalWidth) return;
   c.save();
   c.translate(x, y);
@@ -299,6 +348,7 @@ function statusMarks(c, e, now) {
   if (e.status.burn > 0) for (let i = 0; i < 3; i++) circle(c, e.x + Math.sin(now * 9 + i * 2) * r, e.y - ((now * 30 + i * 9) % 22), 2.5, '#ff8a3d');
   if (e.status.freeze > 0) { c.fillStyle = 'rgba(180,235,255,.45)'; c.fillRect(e.x - r - 3, e.y - r - 3, r * 2 + 6, r * 2 + 6); }
   else if (e.status.slow > 0) circle(c, e.x, e.y, r + 3, null, 'rgba(111,214,255,.8)', 1.5);
+  if (e.status.silence > 0) { c.strokeStyle = '#b98cff'; c.lineWidth = 2; c.beginPath(); c.moveTo(e.x - 5, e.y + r + 3); c.lineTo(e.x + 5, e.y + r + 8); c.moveTo(e.x + 5, e.y + r + 3); c.lineTo(e.x - 5, e.y + r + 8); c.stroke(); }
   if (e.status.stun > 0) circle(c, e.x + Math.cos(now * 8) * r, e.y - r, 2.5, '#fff');
 }
 
@@ -347,9 +397,9 @@ export function resetEffects() { effects = []; facing.clear(); }
 
 export function draw(c, g, view, dt, now) {
   const { cam } = view;
-  const key = `${cam.w},${cam.h},${cam.s},${cam.ox},${cam.oy}`;
+  const key = `${g.stage},${cam.w},${cam.h},${cam.s},${cam.ox},${cam.oy}`;
   if (key !== backdropKey) {
-    backdrop = drawBackdrop(cam);
+    backdrop = drawBackdrop(cam, stageOf(g));
     backdropKey = key;
   }
   c.setTransform(1, 0, 0, 1, 0, 0);

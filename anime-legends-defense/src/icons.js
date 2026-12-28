@@ -3,7 +3,7 @@ const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 
 // Função de cada herói: a chave é a primeira classe em data.js.
 export const ROLES = {
-  DPS: { label: 'Dano', color: '#ff5a5f', does: 'Dano alto em um alvo', icon: svg('<path d="M4 3l11 11M20 3L9 14M4 3v4M4 3h4M20 3v4M20 3h-4M6 14l4 4M18 14l-4 4M8 16l-4 5M16 16l4 5"/>') },
+  DPS: { label: 'Dano', color: '#ff5a5f', does: 'Dano alto e direto', icon: svg('<path d="M4 3l11 11M20 3L9 14M4 3v4M4 3h4M20 3v4M20 3h-4M6 14l4 4M18 14l-4 4M8 16l-4 5M16 16l4 5"/>') },
   AOE: { label: 'Área', color: '#ff9a2e', does: 'Atinge vários inimigos juntos', icon: svg('<circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>') },
   Debuffer: { label: 'Enfraquece', color: '#ff5fa8', does: 'Deixa os inimigos mais frágeis', icon: svg('<path d="M12 21l-8-4V5l8-2 8 2v12z" fill="currentColor" fill-opacity=".25"/><path d="M13 4l-3 6 4 3-3 7"/>') },
   Controle: { label: 'Controle', color: '#5fd0ff', does: 'Atrasa e congela inimigos', icon: svg('<path d="M12 2v20M3.5 7l17 10M3.5 17l17-10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/>') },
@@ -12,6 +12,10 @@ export const ROLES = {
 };
 
 export const ICONS = {
+  nova: svg('<path d="M12 1l2.5 7L21 5l-3 6.5 5 3.5-7 .5L12 23l-4-7.5-7-.5 5-3.5L3 5l6.500 3z" fill="currentColor" fill-opacity=".4"/>'),
+  ward: svg('<path d="M12 2l8 3v6c0 6-4 9-8 11-4-2-8-5-8-11V5z" fill="currentColor" fill-opacity=".3"/>'),
+  heal: svg('<path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 7-10 13z" fill="currentColor" fill-opacity=".35"/>'),
+  silence: svg('<path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor" fill-opacity=".35"/><path d="M17 9l5 6M22 9l-5 6"/>'),
   mark: svg('<path d="M12 2l7 10-7 10-7-10z" fill="currentColor" fill-opacity=".35"/><path d="M12 8v8"/>'),
   hunt: svg('<circle cx="12" cy="12" r="7"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/>'),
   boss: svg('<path d="M3 8l4 4 5-8 5 8 4-4-2 12H5z" fill="currentColor" fill-opacity=".35"/>'),

@@ -1,7 +1,7 @@
 # Anime Legends Defense — análise e plano técnico
 
 ## 1. Análise crítica do pedido
-O documento descreve anos de trabalho de um estúdio. O risco principal não é técnico: é construir meta-jogo (gacha, equipamentos, passivas) sobre uma partida que ainda não se provou divertida. Por isso só a Etapa 1 foi implementada.
+O documento descreve anos de trabalho de um estúdio. O risco principal não é técnico: é construir meta-jogo (gacha, equipamentos, passivas) sobre uma partida que ainda não se provou divertida. Por isso só a Etapa 1 foi implementada. (Atualização: fases, coleção, esquadrão e invocação foram implementados depois, a pedido, em versão local e sem dinheiro real. O risco continua valendo.)
 
 Mudanças recomendadas antes da Etapa 2 (ainda não aprovadas):
 
@@ -76,7 +76,7 @@ Equipamentos e passivas usam o mesmo `Effect`, para mudar comportamento e não s
 |---|---|
 | Escopo | Portões acima; nada de meta-jogo antes do teste com pessoas |
 | Balanceamento | Testes com bot (`tools/bot.js`). O bot não é um jogador: dificuldade real é desconhecida |
-| Save e gacha no cliente são editáveis | Etapa 3 só começa com servidor autoritativo |
+| Save e gacha no cliente são editáveis | Aceito enquanto o jogo for local e gratuito. Venda ou co-op exigem levar `meta.js` para um servidor autoritativo |
 | Legal (loot box, idade, LGPD) | Item 1.2; revisão jurídica antes de contas e vendas |
 | Arte e animação | Hoje é vetor gerado por código, provisório; produção de arte é o maior custo futuro |
 | Telas pequenas | Toque duplo para posicionar; falta testar em aparelhos reais |

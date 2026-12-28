@@ -1,14 +1,14 @@
 // Jogador automático para validar balanceamento: compra numa ordem fixa, no ponto que cobre mais rota.
 import { createGame, command, step, canPlace } from '../src/sim.js';
-import { GROUND, AIR, pointAt } from '../src/combat.js';
+import { ROUTES, pointAt } from '../src/combat.js';
 import { TOWERS, ENEMIES, MAP } from '../src/data.js';
 
 const along = (route, n) => Array.from({ length: n }, (_, i) => pointAt(route, (route.length * i) / n));
-const ground = along(GROUND, 180);
-const air = along(AIR, 100);
 
 function bestSpot(g, char) {
   const stats = TOWERS[char].stats;
+  const ground = along(ROUTES[g.stage].ground, 180);
+  const air = along(ROUTES[g.stage].air, 100);
   const covers = (list, x, y) => list.filter(([px, py]) => Math.hypot(px - x, py - y) <= stats.range).length;
   let best = null;
   for (let x = 30; x <= MAP.width - 30; x += 20) {
@@ -23,8 +23,8 @@ function bestSpot(g, char) {
 }
 
 // order: ['lilith', 'kaito', 'lilith+', 'kaito+b', ...] — "+" melhora, "+a"/"+b" escolhe o ramo.
-export function play(order, { seed = 1, useUlts = true, onWave, onStep } = {}) {
-  const g = createGame({ seed });
+export function play(order, { seed = 1, stage, stars, useUlts = true, onWave, onStep } = {}) {
+  const g = createGame({ seed, stage, stars });
   const todo = [...order];
   const buy = () => {
     while (todo.length) {

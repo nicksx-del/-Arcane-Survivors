@@ -1,5 +1,5 @@
 // Atributos, alvo, dano e status. Funções puras sobre o estado; sem DOM.
-import { CONFIG, LIMITS, TOWERS, ENEMIES, MAP } from './data.js';
+import { CONFIG, LIMITS, TOWERS, ENEMIES, STAGES } from './data.js';
 
 function measure(points) {
   const seg = [];
@@ -13,8 +13,7 @@ function measure(points) {
   }
   return { seg, length };
 }
-export const GROUND = measure(MAP.path);
-export const AIR = measure(MAP.air);
+export const ROUTES = Object.fromEntries(STAGES.map((s) => [s.id, { ground: measure(s.path), air: measure(s.air) }]));
 
 export function pointAt(route, dist) {
   const s = route.seg.find((q) => dist <= q.start + q.len) ?? route.seg.at(-1);
@@ -23,7 +22,7 @@ export function pointAt(route, dist) {
 }
 
 export const dist2d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-export const routeOf = (enemy) => (ENEMIES[enemy.type].flying ? AIR : GROUND);
+export const routeOf = (g, enemy) => ROUTES[g.stage][ENEMIES[enemy.type].flying ? 'air' : 'ground'];
 
 function applyMods(stats, mods) {
   for (const [k, v] of Object.entries(mods.mul ?? {})) stats[k] *= v;
@@ -33,6 +32,7 @@ function applyMods(stats, mods) {
 function ownStats(g, tower) {
   const def = TOWERS[tower.char];
   const s = { ...def.stats };
+  s.damage *= 1 + CONFIG.starDamage * (g.stars[tower.char] ?? 0);
   if (tower.level >= 2) applyMods(s, def.upgrades[0]);
   if (tower.level >= 3) applyMods(s, def.branches[tower.branch]);
   if (tower.formUntil > g.time) {
@@ -41,19 +41,29 @@ function ownStats(g, tower) {
   return s;
 }
 
+// Bônus de área mais forte entre os aliados que cobrem a torre; iguais não acumulam.
+const AURAS = ['auraRate', 'auraDamage', 'auraRange', 'auraCharge', 'ward'];
+const GIVES_AURA = new Set(Object.keys(TOWERS).filter((c) => [TOWERS[c].stats, ...Object.values(TOWERS[c].branches).map((b) => b.set ?? {})].some((s) => AURAS.some((k) => s[k]))));
+export function auras(g, tower) {
+  const best = Object.fromEntries(AURAS.map((k) => [k, 0]));
+  for (const ally of g.towers) {
+    if (ally === tower || ally.stun > 0 || !GIVES_AURA.has(ally.char)) continue;
+    const a = ownStats(g, ally);
+    if (dist2d(ally, tower) <= a.range) for (const k of AURAS) best[k] = Math.max(best[k], a[k] ?? 0);
+  }
+  return best;
+}
+
 export function computeStats(g, tower) {
   const s = ownStats(g, tower);
   if (tower.buffs && tower.buffs.until > g.time) {
     s.rate *= tower.buffs.rate;
     s.damage *= tower.buffs.damage;
   }
-  let aura = 0;
-  for (const ally of g.towers) {
-    if (ally === tower || ally.stun > 0 || !TOWERS[ally.char].stats.auraRate) continue;
-    const a = ownStats(g, ally);
-    if (dist2d(ally, tower) <= a.range) aura = Math.max(aura, a.auraRate);
-  }
-  s.rate *= 1 + aura;
+  const aura = auras(g, tower);
+  s.rate *= 1 + aura.auraRate;
+  s.damage *= 1 + aura.auraDamage;
+  s.range *= 1 + aura.auraRange;
   for (const [k, max] of Object.entries(LIMITS)) if (s[k] > max) s[k] = max;
   return s;
 }
@@ -68,11 +78,11 @@ export function targetable(g, stats, enemy) {
 
 // Cada chave devolve [critério, desempate]; vence o maior.
 const SCORE = {
-  first: (e) => [e.dist / routeOf(e).length, 0],
-  last: (e) => [-e.dist / routeOf(e).length, 0],
+  first: (e, t, g) => [e.dist / routeOf(g, e).length, 0],
+  last: (e, t, g) => [-e.dist / routeOf(g, e).length, 0],
   strongest: (e) => [ENEMIES[e.type].leak, e.maxHp],
   weakest: (e) => [-ENEMIES[e.type].leak, -e.hp],
-  boss: (e) => [ENEMIES[e.type].boss ? 1 : 0, e.dist / routeOf(e).length],
+  boss: (e, t, g) => [ENEMIES[e.type].boss ? 1 : 0, e.dist / routeOf(g, e).length],
   closest: (e, t) => [-dist2d(e, t), 0],
   highestHp: (e) => [e.hp, 0],
 };
@@ -81,7 +91,7 @@ export function targetsInRange(g, tower, stats) {
   const score = SCORE[tower.priority];
   return g.enemies
     .filter((e) => targetable(g, stats, e) && dist2d(e, tower) <= stats.range + ENEMIES[e.type].size)
-    .map((e) => [score(e, tower), e])
+    .map((e) => [score(e, tower, g), e])
     .sort(([a], [b]) => b[0] - a[0] || b[1] - a[1])
     .map(([, e]) => e);
 }

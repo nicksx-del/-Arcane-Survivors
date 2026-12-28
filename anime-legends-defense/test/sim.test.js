@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, command, step, spawnEnemy, canPlace } from '../src/sim.js';
 import { computeStats, pickTarget, dealDamage, targetable, applyStatus } from '../src/combat.js';
-import { CONFIG, TOWERS, ENEMIES, WAVES, LIMITS, PRIORITIES } from '../src/data.js';
+import { CONFIG, TOWERS, ENEMIES, STAGES, LIMITS, PRIORITIES } from '../src/data.js';
 
 const SPOT = [120, 170];
+const WAVES = STAGES[0].waves;
 
 function game(gold = 99999) {
   const g = createGame({ seed: 1 });
@@ -25,12 +26,11 @@ function fighting(g) {
   g.wave = 1;
 }
 
-test('conteúdo mínimo da etapa 1: 6 personagens, 10 categorias de inimigo, chefe na última onda', () => {
-  assert.equal(Object.keys(TOWERS).length, 6);
+test('conteúdo: 10 categorias de inimigo no Reino Verde, chefe na última onda de toda fase', () => {
   const categories = new Set(Object.values(ENEMIES).map((e) => e.category).filter((c) => c !== 'boss' && c !== 'child'));
   assert.equal(categories.size, 10);
-  assert.ok(WAVES.at(-1).some((grp) => ENEMIES[grp.enemy].category === 'boss'));
-  const used = new Set(WAVES.flat().map((grp) => grp.enemy));
+  for (const s of STAGES) assert.ok(s.waves.at(-1).some((grp) => ENEMIES[grp.enemy].boss), s.id);
+  const used = new Set(STAGES.flatMap((s) => s.waves.flat()).map((grp) => grp.enemy));
   for (const [id, e] of Object.entries(ENEMIES)) if (e.category !== 'child') assert.ok(used.has(id), `${id} nunca aparece`);
 });
 
@@ -336,4 +336,89 @@ test('suprema de Mizuki fortalece todos os aliados por tempo limitado e remove a
   assert.ok(buffed.damage > base.damage && buffed.rate > base.rate);
   g.time += TOWERS.mizuki.ult.duration + 1;
   assert.equal(computeStats(g, kaito).damage, base.damage);
+});
+
+test('fases: rota cabe no mapa, sobra espaço para posicionar e toda torre de recompensa existe', () => {
+  for (const s of STAGES) {
+    const g = createGame({ seed: 1, stage: s.id });
+    let free = 0;
+    for (let x = 30; x < 940; x += 20) for (let y = 30; y < 520; y += 20) free += canPlace(g, x, y);
+    assert.ok(free > 150, `${s.id}: ${free}`);
+    assert.ok(Object.hasOwn(TOWERS, s.reward));
+    for (const [x, y] of s.path.slice(1)) assert.ok(x > 20 && x < 940 && y > 20 && y < 520, s.id);
+    command(g, { type: 'startWave' });
+    run(g, 5);
+    assert.ok(g.enemies.length, s.id);
+  }
+});
+
+test('só o esquadrão escolhido entra em campo, e estrelas aumentam o dano', () => {
+  const g = createGame({ seed: 1, squad: ['kaito'], stars: { kaito: 2 } });
+  assert.equal(command(g, { type: 'place', char: 'lilith', x: 120, y: 170 }).ok, false);
+  const t = place(g, 'kaito');
+  assert.ok(Math.abs(computeStats(g, t).damage - TOWERS.kaito.stats.damage * 1.1) < 1e-9);
+});
+
+test('auras de dano, alcance e carga de suprema', () => {
+  const g = game();
+  const t = place(g, 'kaito');
+  place(g, 'miyu', [120, 230]);
+  place(g, 'shirogane', [60, 170]);
+  const s = computeStats(g, t);
+  assert.ok(Math.abs(s.damage - 45 * 1.2) < 1e-9);
+  assert.ok(Math.abs(s.range - 135 * 1.15) < 1e-9);
+  const charge = (withDaichi) => {
+    const q = game();
+    const k = place(q, 'kaito');
+    if (withDaichi) place(q, 'daichi', [120, 230]);
+    fighting(q);
+    spawnEnemy(q, 'elite', { dist: 1200 });
+    run(q, 2);
+    return k.charge;
+  };
+  assert.ok(Math.abs(charge(true) / charge(false) - 1.25) < 0.01);
+});
+
+test('Torre Sagrada impede atordoamento e cura o núcleo no fim da onda', () => {
+  const g = game();
+  const t = place(g, 'kaito');
+  place(g, 'sagrada', [120, 230]);
+  fighting(g);
+  g.core = 10;
+  const e = spawnEnemy(g, 'volatil', { dist: 150 });
+  e.hp = 0;
+  e.dead = true;
+  step(g, 1 / 60);
+  assert.equal(t.stun, 0);
+  assert.equal(g.core, 11);
+});
+
+test('silêncio bloqueia cura e invocação; empurrão recua inimigos, menos chefes', () => {
+  const g = game();
+  const t = place(g, 'vazio');
+  fighting(g);
+  const regen = spawnEnemy(g, 'regenerador', { dist: 900 });
+  const summoner = spawnEnemy(g, 'invocador', { dist: 900 });
+  const boss = spawnEnemy(g, 'devorador', { dist: 900 });
+  t.charge = 1;
+  command(g, { type: 'ult', id: t.id });
+  assert.equal(regen.dist, 740);
+  assert.equal(boss.dist, 900);
+  assert.ok(!boss.status.silence);
+  const hp = regen.hp;
+  const n = g.enemies.length;
+  run(g, 4);
+  assert.ok(regen.hp <= hp);
+  assert.equal(g.enemies.length, n);
+  assert.ok(summoner.status.silence > 0);
+});
+
+test('Torre de Gelo congela em área', () => {
+  const g = game();
+  const t = place(g, 'gelo');
+  fighting(g);
+  const list = [0, 1, 2].map((i) => spawnEnemy(g, 'couracado', { dist: 150 + i * 15 }));
+  t.shots = 3;
+  for (let i = 0; i < 60 && !list[0].status.freeze; i++) step(g, 1 / 60);
+  assert.ok(list.every((e) => e.status.freeze > 0));
 });
