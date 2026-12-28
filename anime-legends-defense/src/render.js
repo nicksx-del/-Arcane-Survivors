@@ -402,6 +402,10 @@ export function draw(c, g, view, dt, now) {
   for (const z of g.zones) fx.lava(c, z, g.time, now);
   fx.draw(c, 0);
   drawCore(c, g, now);
+  if (g.rules.refuge > g.time) {
+    const [x, y] = stageOf(g).path.at(-1);
+    circle(c, x, y - 12, 50 + Math.sin(now * 5) * 3, 'rgba(255,233,176,.22)', TOWERS.deusa.color, 4);
+  }
 
   const selected = g.towers.find((t) => t.id === view.selected);
   if (selected) {
@@ -421,6 +425,11 @@ export function draw(c, g, view, dt, now) {
     if (target) facing.set(t.id, target.x < t.x);
     const casting = t.formUntil > g.time || fx.isCasting(t.id);
     if (t.formUntil > g.time) fx.aura(c, t.x, t.y, def.color, now);
+    else if (t.eclipse > g.time) {
+      fx.aura(c, t.x, t.y, TOWERS.despertar.color, now);
+      oval(c, t.x, t.y + 17, 31 + Math.sin(now * 6) * 2, 14, '#2a0a5ecc');
+      oval(c, t.x, t.y + 17, 25, 11, TOWERS.despertar.color);
+    }
     oval(c, t.x, t.y + 17, 22, 10, `${def.color}40`);
     c.strokeStyle = def.color;
     c.lineWidth = t.id === view.selected ? 5 : 3;
@@ -452,6 +461,7 @@ export function draw(c, g, view, dt, now) {
     const kick = blow ? blow.k * (d.boss ? 2 : 6) : 0;
     drawEnemy(c, e.type, e.x + (kick && Math.cos(blow.angle) * kick), e.y + (kick && Math.sin(blow.angle) * kick), now, { frozen: e.status.freeze > 0, hidden, hurt: hidden ? 0 : (blow?.k ?? 0) });
     statusMarks(c, e, now);
+    if (g.rules.chain > g.time) circle(c, e.x, e.y, d.size + 6 + Math.sin(now * 9) * 2, null, TOWERS.vazio.color, 2.5);
     if (e.shield > 0) circle(c, e.x, e.y, d.size + 10, 'rgba(150,120,255,.2)', '#b9a4ff', 3);
     if (e.casting > 0) circle(c, e.x, e.y, d.roar.radius, `rgba(255,61,129,${0.1 + Math.sin(now * 20) * 0.05})`, '#ff3d81', 2);
     if (!d.boss && e.hp < e.maxHp && !hidden) {

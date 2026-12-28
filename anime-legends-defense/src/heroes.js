@@ -75,7 +75,7 @@ export const TOWERS = {
       [u('Obsessão', null, { ramp: 0.12 }), u('Frenesi', { rate: 1.15 }, { ramp: 0.16 }), u('Regicida', null, { ramp: 0.28, bossDamage: 0.5 }), u('Sem Limites', { rate: 1.2 }, { ramp: 0.45, bossDamage: 1 })],
       [u('Alcance Sombrio', { range: 1.15 }), u('Corrente Solta', null, { slow: 0.25 }), u('Vontade', null, { ward: 1, cdr: 0.25 }), u('Libertador', { range: 1.15 }, { auraDamage: 0.25, cdr: 0.4 })],
     ],
-    ult: { name: 'Sem Correntes', desc: 'Por 10s: dano x1,8 e cadência x1,8.', cooldown: 42, kind: 'form', duration: 10, form: { damage: 1.8, rate: 1.8 } },
+    ult: { name: 'Sem Correntes', desc: 'Por 10s: dano e cadência x1,8, e os ataques de aliados próximos viram sombrios: ignoram toda armadura e resistência.', cooldown: 42, kind: 'form', duration: 10, rule: 'eclipse', form: { damage: 1.8, rate: 1.8 } },
   },
 
   // Área
@@ -92,8 +92,8 @@ export const TOWERS = {
   },
   dante: {
     name: 'Dante', title: 'Senhor dos Elementos', role: 'AOE', rarity: 'mythic', color: '#ff7a1f', cost: 480,
-    job: ['Bombardeia', 'Meteoros lentos e pesados, quase no mapa todo', 'meteor'],
-    stats: magic('fire', { damage: 60, rate: 0.36, range: 330, projectileSpeed: 420, splash: 70, burn: 8 }),
+    job: ['Bombardeia', 'Meteoros pesados que atordoam, quase no mapa todo', 'meteor'],
+    stats: magic('fire', { damage: 60, rate: 0.36, range: 330, projectileSpeed: 420, splash: 70, stunOnHit: 0.25 }),
     paths: [
       [u('Rocha Densa', { damage: 1.35 }), u('Chuva Contínua', { rate: 1.3 }), u('Meteoro Duplo', { damage: 1.2 }, { targets: 2 }), u('Fim dos Tempos', { damage: 1.5, rate: 1.3 }, { targets: 4 })],
       [u('Cratera', { splash: 1.25 }), u('Impacto', null, { stunOnHit: 0.4 }), u('Cometa', { splash: 1.35, damage: 1.5 }), u('Extinção', { splash: 1.5, damage: 1.9 }, { stunOnHit: 0.8, crush: 0.05 })],
@@ -117,7 +117,7 @@ export const TOWERS = {
   lilith: {
     name: 'Lilith', title: 'Demônio das Correntes', role: 'Debuffer', rarity: 'legendary', color: '#ff4f9a', cost: 250,
     job: ['Marca', 'O alvo marcado sofre mais dano de todo o time', 'mark'],
-    stats: physical('shadow', { damage: 18, rate: 1.4, range: 170, mark: 4 }),
+    stats: physical('shadow', { damage: 18, rate: 1.4, range: 170, mark: 4, vsMarked: 0.25 }),
     paths: [
       [u('Elos Afiados', { damage: 1.35 }), u('Giro Infernal', { rate: 1.25 }), u('Correntes Triplas', null, { targets: 3 }), u('Dança das Correntes', { damage: 2, rate: 1.3 }, { targets: 5 })],
       [u('Marca Profunda', null, { markBonus: 0.2 }), u('Marca Corrosiva', null, { shred: 0.3 }), u('Condenação', null, { markBonus: 0.35, mark: 7 }), u('Sentença Final', null, { markBonus: 0.6, shred: 0.6 })],
@@ -128,7 +128,7 @@ export const TOWERS = {
   takeshi: {
     name: 'Takeshi', title: 'Fúria Rubra', role: 'Debuffer', rarity: 'rare', color: '#ff4a35', cost: 220,
     job: ['Derrete armadura', 'Corrói a armadura para o dano físico passar', 'shred'],
-    stats: magic('fire', { damage: 15, rate: 1.2, range: 150, shred: 0.35 }),
+    stats: magic('fire', { damage: 15, rate: 1.2, range: 150, shred: 0.35, burn: 6 }),
     paths: [
       [u('Fio em Brasa', { damage: 1.35 }), u('Golpe Rápido', { rate: 1.25 }), u('Lâmina Ardente', { damage: 1.5 }, { burn: 16 }), u('Inferno Rubro', { damage: 2, rate: 1.2 }, { burn: 40 })],
       [u('Metal Mole', null, { shred: 0.5 }), u('Respingo', null, { splash: 40 }), u('Derreter', { splash: 1.4 }, { shred: 0.7 }), u('Fusão', { splash: 1.5, damage: 1.5 }, { shred: 0.95 })],
@@ -163,7 +163,7 @@ export const TOWERS = {
   meiko: {
     name: 'Meiko', title: 'Flor de Gelo', role: 'Controle', rarity: 'epic', color: '#8fdcff', cost: 280,
     job: ['Congela', 'A cada poucos golpes, o alvo vira gelo', 'freeze'],
-    stats: magic('ice', { damage: 21, rate: 1.05, range: 150, freezeEvery: 4, freezeTime: 1.2 }),
+    stats: magic('ice', { damage: 21, rate: 1.05, range: 150, freezeEvery: 4, freezeTime: 1.2, vsFrozen: 0.3 }),
     paths: [
       [u('Pétala Fria', { damage: 1.4 }), u('Dança', { rate: 1.25 }), u('Espinho', { damage: 1.7 }, { vsFrozen: 0.6 }), u('Estilhaçar', { damage: 1.7, rate: 1.2 }, { vsFrozen: 2 })],
       [u('Gelo Rápido', null, { freezeEvery: 3 }), u('Gelo Firme', null, { freezeTime: 1.8 }), u('Jardim', null, { splash: 55, freezeTime: 2 }), u('Zero Absoluto', { splash: 1.4 }, { freezeEvery: 2, freezeTime: 2.6 })],
@@ -174,7 +174,7 @@ export const TOWERS = {
   kurohime: {
     name: 'Kurohime', title: 'Princesa da Maldição', role: 'Controle', rarity: 'legendary', color: '#ff2f62', cost: 320,
     job: ['Prende', 'Selos que atordoam o alvo a cada golpe', 'stun'],
-    stats: magic('shadow', { damage: 28, rate: 0.9, range: 150, stunOnHit: 0.5 }),
+    stats: magic('shadow', { damage: 28, rate: 0.9, range: 150, stunOnHit: 0.5, burn: 8 }),
     paths: [
       [u('Tinta Maldita', { damage: 1.4 }), u('Mãos Ágeis', { rate: 1.25 }), u('Maldição', { damage: 1.5 }, { burn: 20 }), u('Dor Eterna', { damage: 1.9, rate: 1.2 }, { burn: 50 })],
       [u('Selo Forte', null, { stunOnHit: 0.75 }), u('Selo Duplo', null, { targets: 2 }), u('Prisão', null, { stunOnHit: 1, targets: 3 }), u('Cárcere', { rate: 1.2 }, { stunOnHit: 1.4, targets: 5 })],
@@ -202,12 +202,12 @@ export const TOWERS = {
       [u('Gravidade', { pull: 1.35 }), u('Horizonte', { splash: 1.25 }), u('Buraco Negro', { pull: 1.35, splash: 1.2 }, { slow: 0.45 }), u('Quasar', { pull: 1.5, splash: 1.3, rate: 1.25 }, { stunOnHit: 0.6 })],
       [u('Vastidão', { range: 1.15 }), u('Vigília', null, { detect: true }), u('Entropia', null, { mark: 4, shred: 0.4 }), u('Origem', { range: 1.15 }, { auraDamage: 0.2, auraCharge: 0.25 })],
     ],
-    ult: { name: 'Horizonte de Eventos', desc: 'Puxa todos para trás, marca e silencia por 8s (chefes só são marcados).', cooldown: 45, kind: 'nova', power: 120, push: 160, status: { mark: [8], silence: [8] } },
+    ult: { name: 'Horizonte de Eventos', desc: 'Puxa e silencia todos, menos chefes, e marca. Por 8s, quem morre explode e fere os vizinhos, em cadeia.', cooldown: 45, kind: 'nova', duration: 8, rule: 'chain', power: 120, push: 160, status: { mark: [8], silence: [8] } },
   },
   dimensao: {
     name: 'Torre da Dimensão', title: 'Dano em área com controle', role: 'Controle', rarity: 'epic', color: '#b06bff', cost: 300,
     job: ['Teleporta', 'Chance de mandar o inimigo de volta na rota', 'warp'],
-    stats: magic('shadow', { damage: 26, rate: 0.9, range: 150, projectileSpeed: 380, warp: 0.22, warpDistance: 120 }),
+    stats: magic('shadow', { damage: 26, rate: 0.9, range: 150, projectileSpeed: 380, slow: 0.15, warp: 0.22, warpDistance: 120 }),
     paths: [
       [u('Fenda Cortante', { damage: 1.4 }), u('Pulso', { rate: 1.25 }), u('Eco Dimensional', { damage: 1.5 }, { targets: 2 }), u('Colapso', { damage: 2, rate: 1.2 }, { targets: 3 })],
       [u('Instável', null, { warp: 0.3 }), u('Salto Longo', { warpDistance: 1.4 }), u('Portal Aberto', { warpDistance: 1.3 }, { warp: 0.45 }), u('Volta ao Início', { warpDistance: 1.8 }, { warp: 0.65 })],
@@ -218,7 +218,7 @@ export const TOWERS = {
   sombras: {
     name: 'Torre das Sombras', title: 'Causa dano e silencia', role: 'Controle', rarity: 'epic', color: '#7d3bff', cost: 300,
     job: ['Silencia', 'Corta a cura e as invocações do inimigo', 'silence'],
-    stats: magic('shadow', { damage: 24, rate: 1, range: 150, silence: 3 }),
+    stats: magic('shadow', { damage: 24, rate: 1, range: 150, silence: 3, targets: 2 }),
     paths: [
       [u('Garra', { damage: 1.4 }), u('Enxame', { rate: 1.25 }), u('Fome', { damage: 1.6 }), u('Noite Eterna', { damage: 2, rate: 1.3 })],
       [u('Mudez', null, { silence: 5 }), u('Véu', null, { splash: 45 }), u('Pavor', { splash: 1.3 }, { silence: 8, slow: 0.3 }), u('Silêncio Total', { splash: 1.4 }, { stunOnHit: 0.5, slow: 0.45 })],
@@ -275,7 +275,7 @@ export const TOWERS = {
   daichi: {
     name: 'Daichi', title: 'Guardião da Aurora', role: 'Suporte', rarity: 'legendary', color: '#ffd35c', cost: 360,
     job: ['Carrega supremas', 'Supremas próximas voltam mais cedo', 'charge'],
-    stats: magic('light', { damage: 20, rate: 1.2, range: 160, auraCharge: 0.25 }),
+    stats: magic('light', { damage: 20, rate: 1.2, range: 160, auraCharge: 0.25, burn: 8 }),
     paths: [
       [u('Raio', { damage: 1.4 }), u('Meio-dia', { rate: 1.3 }), u('Labareda', { damage: 1.5 }, { burn: 18 }), u('Estrela Viva', { damage: 2, rate: 1.2 }, { splash: 50 })],
       [u('Energia', null, { auraCharge: 0.35 }), u('Bateria', null, { auraCharge: 0.45, cdr: 0.15 }), u('Reator', null, { auraCharge: 0.7 }), u('Sol Eterno', { range: 1.2 }, { auraCharge: 1.1, cdr: 0.4 })],
@@ -292,7 +292,7 @@ export const TOWERS = {
       [u('Cura', null, { coreHeal: 3 }), u('Graça', null, { coreHeal: 4 }), u('Renascer', null, { coreHeal: 6, ward: 1 }), u('Vida Eterna', null, { coreHeal: 10 })],
       [u('Presença', { range: 1.15 }), u('Onisciência', null, { detectAura: true }), u('Bênção', null, { auraRate: 0.2, auraDamage: 0.2 }), u('Panteão', { range: 1.2 }, { auraRate: 0.32, auraDamage: 0.32 })],
     ],
-    ult: { name: 'Graça Divina', desc: 'Aliados: +40% de dano e +30% de cadência por 8s, e +5 de núcleo.', cooldown: 45, kind: 'blessing', duration: 8, buff: { damage: 1.4, rate: 1.3 }, heal: 5 },
+    ult: { name: 'Graça Divina', desc: 'Aliados: +40% de dano e +30% de cadência por 8s, e +5 de núcleo. Nesse tempo, quem chega ao núcleo volta ao começo (menos chefes).', cooldown: 45, kind: 'blessing', rule: 'refuge', duration: 8, buff: { damage: 1.4, rate: 1.3 }, heal: 5 },
   },
   sagrada: {
     name: 'Torre Sagrada', title: 'Cura e protege', role: 'Suporte', rarity: 'epic', color: '#ffe08a', cost: 320,
@@ -321,7 +321,7 @@ export const TOWERS = {
   caos: {
     name: 'Torre do Caos', title: 'Invoca clones', role: 'Invocador', rarity: 'epic', color: '#9a5bff', cost: 320,
     job: ['Solta clones', 'Clones correm pela estrada contra os inimigos', 'clones'],
-    stats: magic('shadow', { damage: 38, rate: 0.7, range: 160, projectileSpeed: 0, air: false, clones: 3 }),
+    stats: magic('shadow', { damage: 38, rate: 0.7, range: 160, projectileSpeed: 0, air: false, clones: 3, stunOnHit: 0.2 }),
     paths: [
       [u('Reflexo Cruel', { damage: 1.4 }), u('Fábrica', { rate: 1.3 }), u('Legião', { damage: 1.4, rate: 1.4 }), u('Exército', { damage: 1.8, rate: 1.5 })],
       [u('Corpo Firme', null, { clones: 4 }), u('Persistência', null, { clones: 6 }), u('Gigante', { damage: 1.5 }, { clones: 9, stunOnHit: 0.3 }), u('Doppelgänger', { damage: 2 }, { clones: 14, stunOnHit: 0.5 })],

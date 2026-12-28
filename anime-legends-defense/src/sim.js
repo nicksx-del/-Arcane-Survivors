@@ -13,7 +13,7 @@ export function createGame({ seed = Date.now(), stage = STAGES[0].id, squad = nu
   return {
     stage, squad, stars,
     seed: seed >>> 0, time: 0, gold, core: CONFIG.core, wave: 0, waveTime: 0,
-    phase: 'build', towers: [], enemies: [], projectiles: [], zones: [], clones: [], queue: [], events: [], nextId: 1, kills: 0,
+    phase: 'build', towers: [], enemies: [], projectiles: [], zones: [], clones: [], rules: {}, queue: [], events: [], nextId: 1, kills: 0,
   };
 }
 
@@ -156,6 +156,9 @@ function castUlt(g, t) {
   const power = (u.power ?? 0) * (stats.damage / def.stats.damage);
   const hit = (e, amount) => dealDamage(g, e, amount, { type: 'magic', element: stats.element, tower: t, stats });
   emit(g, { kind: 'ult', tower: t.id, char: t.char, x: t.x, y: t.y, name: u.name, radius: u.radius });
+  // secretos: mudam uma regra da partida por alguns segundos
+  if (u.rule === 'eclipse') for (const ally of g.towers) { if (dist2d(ally, t) <= stats.range) ally.eclipse = g.time + u.duration; }
+  else if (u.rule) g.rules[u.rule] = g.time + u.duration;
   const alive = g.enemies.filter((e) => !e.dead);
   if (u.kind === 'judgement') {
     for (const e of alive) {
@@ -418,6 +421,11 @@ function onDeath(g, e) {
   g.kills += 1;
   if (!e.summoned) g.gold += def.gold; // lacaios invocados não dão ouro (evita farm)
   emit(g, { kind: 'death', x: e.x, y: e.y, color: def.color, radius: def.size, type: e.type, boss: Boolean(def.boss) });
+  if (g.rules.chain > g.time) {
+    const { radius, power } = CONFIG.chain;
+    emit(g, { kind: 'pull', x: e.x, y: e.y, radius: radius * 0.6, color: TOWERS.vazio.color });
+    for (const q of g.enemies) if (dist2d(q, e) <= radius) dealDamage(g, q, e.maxHp * power, { type: 'magic', element: 'shadow', raw: true });
+  }
   if (def.explode) {
     emit(g, { kind: 'boom', x: e.x, y: e.y, radius: def.explode.radius, color: def.color });
     for (const t of g.towers) if (dist2d(t, e) <= def.explode.radius) stunTower(g, t, def.explode.stun);
@@ -452,7 +460,12 @@ export function step(g, dt) {
   const dead = [];
   for (const e of g.enemies) {
     if (e.dead) dead.push(e);
-    else if (e.dist >= routeOf(g, e).length) {
+    else if (e.dist >= routeOf(g, e).length && g.rules.refuge > g.time && !ENEMIES[e.type].boss) {
+      emit(g, { kind: 'warp', x: e.x, y: e.y, tx: e.x, ty: e.y, color: TOWERS.deusa.color });
+      e.dist = 0;
+      [e.x, e.y] = pointAt(routeOf(g, e), 0);
+      alive.push(e);
+    } else if (e.dist >= routeOf(g, e).length) {
       g.core = Math.max(0, g.core - ENEMIES[e.type].leak);
       emit(g, { kind: 'leak', x: e.x, y: e.y, value: ENEMIES[e.type].leak });
     } else alive.push(e);

@@ -25,4 +25,4 @@ npm test      # simulação + balanceamento (Node 22, sem dependências)
 
 ## Papéis e caminhos
 
-Cada personagem tem uma especialidade só dele (congelar, explodir, puxar, gerar ouro...) e três caminhos: **Dano**, **Especialidade** e **Apoio**. Como em Bloons TD 6, só dois podem ser abertos: um vai até o nível 4, o outro para no 2. As regras ficam em `upgradeBlock` (`sim.js`) e `PATHS` (`data.js`); chefes não são movidos nem finalizados, e cada empurrão no mesmo inimigo rende menos que o anterior.
+Cada personagem tem uma especialidade só dele (congelar, explodir, puxar, gerar ouro...) e três caminhos: **Dano**, **Especialidade** e **Apoio**. Como em Bloons TD 6, só dois podem ser abertos: um vai até o nível 4, o outro para no 2. As regras ficam em `upgradeBlock` (`sim.js`) e `PATHS` (`data.js`); chefes não são movidos nem finalizados, e cada empurrão no mesmo inimigo rende menos que o anterior. Os três secretos têm supremas que mudam uma regra da partida por alguns segundos (`rule` em `heroes.js`, `g.rules` em `sim.js`).

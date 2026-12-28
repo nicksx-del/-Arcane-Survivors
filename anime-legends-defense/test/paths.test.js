@@ -263,3 +263,56 @@ test('controle no máximo não trava a partida: sozinho, sem dano que baste, o i
     assert.ok(until(g, () => !g.enemies.includes(e) || e.dist > 400, 120), char);
   }
 });
+
+test('cada personagem combina 2 ou mais mecânicas, sem repetir a combinação de outro', () => {
+  const plain = ['damageType', 'element', 'damage', 'rate', 'range', 'projectileSpeed', 'critDamage', 'air', 'cdr', 'statusChance', 'elementDamage', 'freezeTime', 'poolRadius', 'warpDistance'];
+  const kits = Object.entries(TOWERS).map(([char, d]) => {
+    const kit = Object.keys(d.stats).filter((k) => !plain.includes(k) && d.stats[k] && !(k === 'critChance' && d.stats[k] < 0.15));
+    assert.ok(kit.length >= 2 || d.stats.pool, `${char}: ${kit}`);
+    return kit.sort().join();
+  });
+  assert.equal(new Set(kits).size, kits.length);
+});
+
+const ult = (g, t) => { t.charge = 1; assert.ok(command(g, { type: 'ult', id: t.id }).ok); };
+
+test('O Despertar: ataques de aliados próximos viram sombrios e ignoram defesas, por tempo limitado', () => {
+  const [g, t] = field('despertar');
+  for (const [char, x, y] of [['ren', 120, 250], ['ren', 820, 250]]) assert.ok(command(g, { type: 'place', char, x, y }).ok);
+  const [, near, far] = g.towers;
+  ult(g, t);
+  const s = computeStats(g, near);
+  assert.equal(s.element, 'shadow');
+  assert.equal(computeStats(g, far).element, 'wind');
+  const e = spawnEnemy(g, 'couracado');
+  dealDamage(g, e, 10, { type: 'physical', element: s.element, stats: s });
+  assert.equal(e.maxHp - e.hp, 10);
+  g.time += TOWERS.despertar.ult.duration + 1;
+  assert.equal(computeStats(g, near).element, 'wind');
+});
+
+test('O Vazio: quem morre explode e fere os vizinhos enquanto a regra vale', () => {
+  const hurt = (active) => {
+    const [g, t] = field('vazio', [820, 250]);
+    if (active) ult(g, t);
+    const [a, b] = [spawnEnemy(g, 'couracado', { dist: 300 }), spawnEnemy(g, 'couracado', { dist: 310 })];
+    a.dead = true;
+    step(g, 1 / 60);
+    return b.maxHp - b.hp;
+  };
+  assert.equal(hurt(false), 0);
+  assert.ok(hurt(true) > 0);
+});
+
+test('A Deusa: quem chega ao núcleo volta ao começo, menos chefes', () => {
+  const [g, t] = field('deusa');
+  ult(g, t);
+  const core = g.core;
+  const e = spawnEnemy(g, 'couracado', { dist: 1e5 });
+  step(g, 1 / 60);
+  assert.equal(g.core, core);
+  assert.ok(g.enemies.includes(e) && e.dist === 0);
+  spawnEnemy(g, 'devorador', { dist: 1e5 });
+  step(g, 1 / 60);
+  assert.ok(g.core < core);
+});

@@ -418,7 +418,7 @@ function frame(now) {
 // preserva a partida quando a página é republicada no claude.ai
 window.claude?.hot?.snapshot(() => ({ g, started }));
 const boot = (data) => {
-  const known = data?.started && STAGES.some((q) => q.id === data.g?.stage) && data.g.squad?.every((c) => Object.hasOwn(TOWERS, c)) && data.g.towers?.every((t) => Object.hasOwn(TOWERS, t.char) && t.paths) && data.g.zones;
+  const known = data?.started && STAGES.some((q) => q.id === data.g?.stage) && data.g.squad?.every((c) => Object.hasOwn(TOWERS, c)) && data.g.towers?.every((t) => Object.hasOwn(TOWERS, t.char) && t.paths) && data.g.rules;
   if (known) { g = data.g; begin(); } else openHub('fases');
   requestAnimationFrame(frame);
 };

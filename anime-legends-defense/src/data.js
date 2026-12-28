@@ -15,6 +15,7 @@ export const CONFIG = {
   shoveEvery: 1.2, // s entre empurrões, puxões ou teleportes no mesmo inimigo
   shoveFade: 0.85, // cada um rende menos que o anterior: ninguém fica preso para sempre
   crushBoss: 0.1, // quanto do dano por vida máxima vale em chefes
+  chain: { radius: 80, power: 0.25 }, // O Vazio: parte da vida máxima de quem morreu
   rampMax: 10, // golpes seguidos que ainda somam dano
   starDamage: 0.05, // por estrela de repetido
 };

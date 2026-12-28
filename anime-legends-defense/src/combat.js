@@ -73,6 +73,7 @@ export function computeStats(g, tower) {
     s.rate *= tower.buffs.rate;
     s.damage *= tower.buffs.damage;
   }
+  if (tower.eclipse > g.time) Object.assign(s, { element: 'shadow', eclipse: true });
   const aura = auras(g, tower);
   s.rate *= 1 + aura.auraRate;
   s.damage *= 1 + aura.auraDamage;
@@ -137,7 +138,7 @@ export function dealDamage(g, enemy, amount, { type, element, pen = 0, tower, st
   if (def.flying) dmg *= 1 + (stats?.vsAir ?? 0);
   if (def.boss) dmg *= 1 + (stats?.bossDamage ?? 0);
   if (element && element !== 'none') dmg *= (def.weak?.[element] ?? 1) * (1 + (stats?.elementDamage ?? 0));
-  if (!raw) {
+  if (!raw && !stats?.eclipse) {
     const shred = enemy.status.shred > 0 ? enemy.power.shred : 0;
     const defense = type === 'physical' ? def.armor * (1 - shred) * (1 - pen) : def.mres;
     dmg *= 100 / (100 + defense);
@@ -149,7 +150,7 @@ export function dealDamage(g, enemy, amount, { type, element, pen = 0, tower, st
   if (tower) tower.damageDone += Math.min(dmg, enemy.hp);
   enemy.hp -= dmg;
   if (enemy.hp <= 0) enemy.dead = true;
-  if (!raw && tower) emit(g, { kind: 'hit', id: enemy.id, x: enemy.x, y: enemy.y, fromX: tower.x, fromY: tower.y, value: Math.round(dmg), crit, element, color: TOWERS[tower.char].color });
+  if (!raw && tower) emit(g, { kind: 'hit', id: enemy.id, x: enemy.x, y: enemy.y, fromX: tower.x, fromY: tower.y, value: Math.round(dmg), crit, element, color: stats?.eclipse ? TOWERS.despertar.color : TOWERS[tower.char].color });
 }
 
 // Todo deslocamento forçado passa por aqui: chefes não se movem, elites resistem, e há um respiro entre um e outro.
