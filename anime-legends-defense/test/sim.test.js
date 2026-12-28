@@ -67,15 +67,12 @@ test('venda devolve parte do investido; reposicionar só entre ondas', () => {
   assert.equal(g.towers.length, 0);
 });
 
-test('melhorias: nível 2 linear, nível 3 exige escolher um ramo, depois acaba', () => {
+test('melhoria aumenta o atributo prometido', () => {
   const g = game();
   const t = place(g, 'kaito');
   const base = computeStats(g, t).damage;
-  assert.equal(command(g, { type: 'upgrade', id: t.id }).ok, true);
-  assert.ok(computeStats(g, t).damage > base);
-  assert.equal(command(g, { type: 'upgrade', id: t.id }).ok, false);
-  assert.equal(command(g, { type: 'upgrade', id: t.id, branch: 'b' }).ok, true);
-  assert.equal(command(g, { type: 'upgrade', id: t.id, branch: 'a' }).ok, false);
+  assert.equal(command(g, { type: 'upgrade', id: t.id, path: 0 }).ok, true);
+  assert.ok(Math.abs(computeStats(g, t).damage - base * 1.3) < 1e-9);
 });
 
 test('atributos respeitam os limites', () => {
@@ -307,18 +304,18 @@ test('redução de recarga vinda de melhoria acelera a suprema', () => {
     const g = game();
     fighting(g);
     const t = place(g, 'lilith', [900, 40]);
-    command(g, { type: 'upgrade', id: t.id });
+    command(g, { type: 'upgrade', id: t.id, path: 0 });
     spawnEnemy(g, 'elite', { dist: 0 });
     run(g, 3);
     return t.charge;
   };
   const before = charge();
-  const set = TOWERS.lilith.upgrades[0].set;
+  const set = (TOWERS.lilith.paths[0][0].set = {});
   set.cdr = 0.4;
   try {
     assert.ok(charge() > before * 1.5);
   } finally {
-    delete set.cdr;
+    delete TOWERS.lilith.paths[0][0].set;
   }
 });
 
@@ -411,14 +408,4 @@ test('silêncio bloqueia cura e invocação; empurrão recua inimigos, menos che
   assert.ok(regen.hp <= hp);
   assert.equal(g.enemies.length, n);
   assert.ok(summoner.status.silence > 0);
-});
-
-test('Torre de Gelo congela em área', () => {
-  const g = game();
-  const t = place(g, 'gelo');
-  fighting(g);
-  const list = [0, 1, 2].map((i) => spawnEnemy(g, 'couracado', { dist: 150 + i * 15 }));
-  t.shots = 3;
-  for (let i = 0; i < 60 && !list[0].status.freeze; i++) step(g, 1 / 60);
-  assert.ok(list.every((e) => e.status.freeze > 0));
 });

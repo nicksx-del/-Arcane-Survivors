@@ -1,11 +1,12 @@
 // HUD, entrada e laço principal. Toda ação do jogador passa por command().
-import { createGame, stageOf, command, step, canPlace, upgradeCost, sellValue } from './sim.js';
+import { createGame, stageOf, command, step, canPlace, upgradeCost, upgradeBlock, sellValue } from './sim.js';
 import { computeStats } from './combat.js';
-import { TOWERS, ENEMIES, STAGES, CONFIG, PRIORITIES, MAP } from './data.js';
+import { TOWERS, ENEMIES, STAGES, CONFIG, PATHS, PRIORITIES, MAP } from './data.js';
 import { draw, drawEnemy, resetEffects, RARITY } from './render.js';
-import { ICONS, ROLES } from './icons.js';
+import { ICONS } from './icons.js';
+import { pct, mods } from './text.js';
 import { sprite } from './sprites.js';
-import { portrait, badge, roleMark, pct, traitList, bars, head, ultLine, heroSheet, playDemo, starRow, GEM } from './sheet.js';
+import { portrait, badge, roleMark, traitList, bars, head, ultLine, heroSheet, playDemo, starRow, pathName, GEM } from './sheet.js';
 import { openHub, closeHub, finish, save } from './hub.js';
 
 const $ = (id) => document.getElementById(id);
@@ -94,15 +95,14 @@ function choose(char) {
 function buildSquad() {
   $('squad').replaceChildren(...g.squad.map((char, i) => {
     const def = TOWERS[char];
-    const role = ROLES[def.classes[0]];
     const b = document.createElement('button');
     b.className = 'card';
     b.id = `card-${char}`;
     b.style.setProperty('--c', def.color);
     b.style.setProperty('--r', RARITY[def.rarity].color);
-    b.title = `${def.name}: ${role.does} (tecla ${i + 1})`;
+    b.title = `${def.name}: ${def.job[1]} (tecla ${i + 1})`;
     b.append(portrait(char));
-    b.insertAdjacentHTML('beforeend', `${roleMark(char)}${badge(def.rarity)}<span class="n">${def.name}<small>${role.label}</small></span><span class="pips">${'<i></i>'.repeat(CONFIG.maxCopies)}</span><span class="p"><i></i>${ICONS.gold}<b>${def.cost}</b></span><span class="state sr"></span>`);
+    b.insertAdjacentHTML('beforeend', `${roleMark(char)}${badge(def.rarity)}<span class="n">${def.name}<small>${def.job[0]}</small></span><span class="pips">${'<i></i>'.repeat(CONFIG.maxCopies)}</span><span class="p"><i></i>${ICONS.gold}<b>${def.cost}</b></span><span class="state sr"></span>`);
     b.onclick = () => {
       choose(char);
       if (b.classList.contains('poor')) pulse(b, 'shake');
@@ -121,22 +121,26 @@ function buildPreview(char) {
 function buildPanel(t) {
   const panel = $('panel');
   const def = TOWERS[t.char];
-  const cost = upgradeCost(t);
-  const options = cost === null ? [] : t.level === 1 ? [[null, def.upgrades[0]]] : Object.entries(def.branches);
+  const paths = def.paths.map((path, i) => {
+    const [tier, block, next] = [t.paths[i], upgradeBlock(t, i), path[t.paths[i]]];
+    const top = `<span class="tier"><b>${pathName(def, i)}</b><i class="steps" role="img" aria-label="Nível ${tier} de ${PATHS.max}">${path.map((_, n) => `<i class="${n < tier ? 'on' : ''}"></i>`).join('')}</i></span>`;
+    if (block) return `<div class="up p${i} shut">${top}<span>${tier ? `<b>${path[tier - 1].name}.</b> ` : ''}${block}</span></div>`;
+    return `<button class="up p${i}" data-path="${i}">${top}<b>${next.name} <em>${ICONS.gold}${upgradeCost(t, i)}</em></b><span>${mods(next)}</span></button>`;
+  });
   panel.innerHTML = `
-    ${head(t.char, `Nível ${t.level}${t.branch ? `, ${def.branches[t.branch].name}` : ''}${starRow(g.stars[t.char])}`)}
+    ${head(t.char, `Nível ${t.paths.join('-')}${starRow(g.stars[t.char])}`)}
+    <div id="ups">${paths.join('')}</div>
     <ul class="traits" id="traits"></ul>
     <dl class="bars" id="stats" style="--c:${def.color}"></dl>
     <p class="hint" id="total"></p>
     <label>Alvo <select id="prio">${PRIORITIES.map((p) => `<option value="${p}">${PRIORITY_NAMES[p]}</option>`).join('')}</select></label>
-    <div id="ups">${options.map(([branch, u]) => `<button class="up" data-branch="${branch ?? ''}"><b>${u.name} <em>${ICONS.gold}${cost}</em></b><span>${u.desc}</span></button>`).join('') || '<p class="hint">Nível máximo.</p>'}</div>
     ${ultLine(def)}
     <div class="row"><button id="move">Reposicionar</button><button id="sell" class="danger">Vender (+${sellValue(t)})</button></div>`;
   $('face').append(portrait(t.char));
   panel.querySelector('.close').onclick = () => { view.selected = null; };
   $('prio').value = t.priority;
   $('prio').onchange = (e) => act({ type: 'priority', id: t.id, value: e.target.value });
-  for (const b of panel.querySelectorAll('.up')) b.onclick = () => act({ type: 'upgrade', id: t.id, branch: b.dataset.branch || undefined });
+  for (const b of panel.querySelectorAll('button.up')) b.onclick = () => act({ type: 'upgrade', id: t.id, path: Number(b.dataset.path) });
   $('move').onclick = () => { view.moving = t.id; view.placing = null; toast('Toque no novo local.'); };
   $('sell').onclick = () => { act({ type: 'sell', id: t.id }); view.selected = null; };
 }
@@ -255,7 +259,7 @@ function hud() {
   const preview = t ? null : view.placing;
   document.body.classList.toggle('inspecting', Boolean(t || preview));
   document.body.classList.toggle('choosing', Boolean(preview));
-  const pk = t ? `${t.id}:${t.level}` : preview ?? 'none';
+  const pk = t ? `${t.id}:${t.paths}` : preview ?? 'none';
   if (pk !== panelKey) {
     panelKey = pk;
     $('panel').scrollTop = 0;
@@ -274,8 +278,7 @@ function hud() {
     for (const [id, html] of [['stats', bars(s)], ['traits', traitList(s)], ['total', `Crítico ${pct(s.critChance)}. Dano causado: ${Math.round(t.damageDone)}`]]) {
       if (shown[id] !== html || !$(id).firstChild) { shown[id] = html; $(id).innerHTML = html; }
     }
-    const cost = upgradeCost(t);
-    for (const b of $('panel').querySelectorAll('.up')) b.disabled = g.gold < cost;
+    for (const b of $('panel').querySelectorAll('button.up')) b.disabled = g.gold < upgradeCost(t, Number(b.dataset.path));
     $('move').disabled = g.phase !== 'build';
   }
 
@@ -415,7 +418,7 @@ function frame(now) {
 // preserva a partida quando a página é republicada no claude.ai
 window.claude?.hot?.snapshot(() => ({ g, started }));
 const boot = (data) => {
-  const known = data?.started && STAGES.some((q) => q.id === data.g?.stage) && data.g.squad?.every((c) => Object.hasOwn(TOWERS, c)) && data.g.towers?.every((t) => Object.hasOwn(TOWERS, t.char));
+  const known = data?.started && STAGES.some((q) => q.id === data.g?.stage) && data.g.squad?.every((c) => Object.hasOwn(TOWERS, c)) && data.g.towers?.every((t) => Object.hasOwn(TOWERS, t.char) && t.paths) && data.g.zones;
   if (known) { g = data.g; begin(); } else openHub('fases');
   requestAnimationFrame(frame);
 };

@@ -1,14 +1,14 @@
 // Ícones próprios em SVG (24x24, traço único). As supremas são indexadas por ult.kind.
 const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
-// Função de cada herói: a chave é a primeira classe em data.js.
+// Grupos de heróis (role em heroes.js). O ícone de cada herói é o da especialidade dele (job).
 export const ROLES = {
-  DPS: { label: 'Dano', color: '#ff5a5f', does: 'Dano alto e direto', icon: svg('<path d="M4 3l11 11M20 3L9 14M4 3v4M4 3h4M20 3v4M20 3h-4M6 14l4 4M18 14l-4 4M8 16l-4 5M16 16l4 5"/>') },
-  AOE: { label: 'Área', color: '#ff9a2e', does: 'Atinge vários inimigos juntos', icon: svg('<circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>') },
-  Debuffer: { label: 'Enfraquece', color: '#ff5fa8', does: 'Deixa os inimigos mais frágeis', icon: svg('<path d="M12 21l-8-4V5l8-2 8 2v12z" fill="currentColor" fill-opacity=".25"/><path d="M13 4l-3 6 4 3-3 7"/>') },
-  Controle: { label: 'Controle', color: '#5fd0ff', does: 'Atrasa e congela inimigos', icon: svg('<path d="M12 2v20M3.5 7l17 10M3.5 17l17-10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/>') },
-  Suporte: { label: 'Suporte', color: '#62e39a', does: 'Fortalece os aliados por perto', icon: svg('<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor" fill-opacity=".35"/>') },
-  Invocador: { label: 'Invocador', color: '#9db8ff', does: 'Ataca com criaturas invocadas', icon: svg('<path d="M4 3l5 5h6l5-5v9l-8 9-8-9z" fill="currentColor" fill-opacity=".3"/><path d="M9 12v1M15 12v1"/>') },
+  DPS: { label: 'Dano', color: '#ff5a5f', does: 'Derrubam um alvo por vez' },
+  AOE: { label: 'Área', color: '#ff9a2e', does: 'Atingem vários inimigos juntos' },
+  Debuffer: { label: 'Enfraquecer', color: '#ff5fa8', does: 'Deixam os inimigos mais frágeis' },
+  Controle: { label: 'Controle', color: '#5fd0ff', does: 'Seguram os inimigos no caminho' },
+  Suporte: { label: 'Suporte', color: '#62e39a', does: 'Ajudam o time e rendem recursos' },
+  Invocador: { label: 'Invocação', color: '#9db8ff', does: 'Atacam com criaturas' },
 };
 
 export const ICONS = {
@@ -27,7 +27,24 @@ export const ICONS = {
   jump: svg('<circle cx="4" cy="17" r="2" fill="currentColor"/><circle cx="20" cy="17" r="2" fill="currentColor"/><path d="M5 13c2-8 12-8 14-1M19 12l1-5M19 12l-5-1"/>'),
   multi: svg('<path d="M4 12h12M4 5l12-1M4 19l12 1M14 9l4 3-4 3"/>'),
   stun: svg('<path d="M13 2L5 14h6l-1 8 9-13h-7z" fill="currentColor" fill-opacity=".35"/>'),
-  air: svg('<path d="M12 18C8 18 3 14 2 5c4 0 8 3 10 7 2-4 6-7 10-7-1 9-6 13-10 13z" fill="currentColor" fill-opacity=".3"/>'),
+  wing: svg('<path d="M12 18C8 18 3 14 2 5c4 0 8 3 10 7 2-4 6-7 10-7-1 9-6 13-10 13z" fill="currentColor" fill-opacity=".3"/>'),
+  air: svg('<circle cx="12" cy="8" r="6"/><path d="M12 1v14M5 8h14"/><path d="M12 23l-4-5h8z" fill="currentColor"/>'),
+  reap: svg('<path d="M6 22L15 3"/><path d="M15 3C9 1 4 3 2 9c4-3 8-3 11-1z" fill="currentColor" fill-opacity=".4"/>'),
+  pierce: svg('<path d="M2 22L18 6"/><path d="M22 2l-3 9-6-6z" fill="currentColor"/><path d="M5 12a4 4 0 0 0 7 7" />'),
+  crush: svg('<path d="M7 2h10v7H7z" fill="currentColor" fill-opacity=".4"/><path d="M12 9v5M3 20l5-3 4 4 4-4 5 3"/>'),
+  ramp: svg('<path d="M4 21v-5M10 21V12M16 21V7" stroke-width="3.4"/><path d="M17 4l4-2v5"/>'),
+  meteor: svg('<circle cx="8" cy="16" r="6" fill="currentColor" fill-opacity=".4"/><path d="M12 9l8-7M15 13l7-6M9 6l4-4"/>'),
+  pool: svg('<path d="M2 17c0-3 5-4 10-4s10 1 10 4-5 4-10 4-10-1-10-4z" fill="currentColor" fill-opacity=".4"/><path d="M8 9V6M13 8V3M17 9V7"/>'),
+  shred: svg('<path d="M12 21l-8-4V5l8-2 8 2v12z" fill="currentColor" fill-opacity=".25"/><path d="M13 4l-3 6 4 3-3 7"/>'),
+  soak: svg('<path d="M12 2c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z" fill="currentColor" fill-opacity=".35"/><path d="M9 15a3 3 0 0 0 3 3"/>'),
+  freeze: svg('<path d="M12 2v20M3.5 7l17 10M3.5 17l17-10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/>'),
+  knock: svg('<path d="M2 8h11a3 3 0 1 0-3-3M2 12h17a3 3 0 1 1-3 3M2 16h8a3 3 0 1 1-3 3"/>'),
+  pull: svg('<circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 5a7 7 0 0 1 7 7M12 19a7 7 0 0 1-7-7M21 6a11 11 0 0 0-9-5M3 18a11 11 0 0 0 9 5"/>'),
+  warp: svg('<ellipse cx="17" cy="12" rx="4" ry="9" fill="currentColor" fill-opacity=".35"/><path d="M12 12H2M6 8l-4 4 4 4"/>'),
+  pulse: svg('<circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="10" stroke-dasharray="3 3"/>'),
+  charge: svg('<path d="M20 12a8 8 0 1 1-3-6.2M20 2v5h-5"/><path d="M13 7l-4 6h3l-1 4 4-6h-3z" fill="currentColor"/>'),
+  clones: svg('<circle cx="8" cy="7" r="3.5" fill="currentColor"/><path d="M2 20c0-5 3-8 6-8s6 3 6 8z" fill="currentColor"/><path d="M15 4a3.5 3.5 0 0 1 0 6.5M17 13c3 1 5 3.5 5 7h-4"/>'),
+  reach: svg('<path d="M2 12h20M6 8l-4 4 4 4M18 8l4 4-4 4"/>'),
   noair: svg('<path d="M12 18C8 18 3 14 2 5c4 0 8 3 10 7 2-4 6-7 10-7-1 9-6 13-10 13z"/><path d="M4 21L20 3" stroke-width="2.6"/>'),
   speed: svg('<path d="M3 5l9 7-9 7zM12 5l9 7-9 7z" fill="currentColor"/>'),
   core: svg('<path d="M12 2l6 8-6 12-6-12z" fill="currentColor" fill-opacity=".35"/><path d="M6 10h12"/>'),

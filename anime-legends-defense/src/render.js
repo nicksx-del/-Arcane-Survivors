@@ -353,6 +353,8 @@ export function drawEnemy(c, type, x, y, now, { frozen = false, hidden = false, 
   c.restore();
 }
 
+const PATH_COLORS = ['#ff5a5f', '#e8b84b', '#62e39a'];
+
 function statusMarks(c, e, now) {
   const r = ENEMIES[e.type].size;
   if (e.status.mark > 0) poly(c, [[e.x, e.y - r - 19], [e.x + 5, e.y - r - 14], [e.x, e.y - r - 9], [e.x - 5, e.y - r - 14]], '#ffd45c');
@@ -370,6 +372,8 @@ function statusMarks(c, e, now) {
   }
   else if (e.status.slow > 0) circle(c, e.x, e.y, r + 3, null, 'rgba(111,214,255,.8)', 1.5);
   if (e.status.silence > 0) { c.strokeStyle = '#b98cff'; c.lineWidth = 2; c.beginPath(); c.moveTo(e.x - 5, e.y + r + 3); c.lineTo(e.x + 5, e.y + r + 8); c.moveTo(e.x + 5, e.y + r + 3); c.lineTo(e.x - 5, e.y + r + 8); c.stroke(); }
+  if (e.status.soak > 0) for (let i = 0; i < 3; i++) { const k = (now * 1.6 + i / 3) % 1; oval(c, e.x + (i - 1) * r * 0.7, e.y + r * (k * 1.4 - 0.5), 2.2, 3.6, '#58b8ff'); }
+  if (e.status.shred > 0) { c.strokeStyle = '#ff9a6b'; c.lineWidth = 2; c.beginPath(); c.moveTo(e.x + 2, e.y - r * 0.8); c.lineTo(e.x - 3, e.y - r * 0.2); c.lineTo(e.x + 3, e.y + r * 0.1); c.lineTo(e.x - 1, e.y + r * 0.7); c.stroke(); }
   if (e.status.stun > 0) for (let i = 0; i < 3; i++) circle(c, e.x + Math.cos(now * 8 + i * 2.1) * r, e.y - r - 3 + Math.sin(now * 8 + i * 2.1) * 3, 2.8, '#ffe36a', INK, 1);
 }
 
@@ -395,6 +399,7 @@ export function draw(c, g, view, dt, now) {
   if (dt && (jx || jy)) c.drawImage(backdrop, jx * cam.s, jy * cam.s);
   c.setTransform(cam.s, 0, 0, cam.s, cam.ox + (dt ? jx * cam.s : 0), cam.oy + (dt ? jy * cam.s : 0));
   drawRoutes(c, g, now);
+  for (const z of g.zones) fx.lava(c, z, g.time, now);
   fx.draw(c, 0);
   drawCore(c, g, now);
 
@@ -425,10 +430,11 @@ export function draw(c, g, view, dt, now) {
     c.beginPath(); c.ellipse(t.x, t.y + 17, 16, 6.5, 0, 0, TAU); c.stroke();
     drawHero(c, t.char, t.x, t.y + 20, { frame: casting ? 'ult' : attacking ? 'attack' : 'idle', now, flip: facing.get(t.id), push });
     if (t.buffs?.until > g.time) for (let i = 0; i < 3; i++) oval(c, t.x + (i - 1) * 13, t.y + 16 - ((now * 26 + i * 13) % 40), 1.6, 4, '#e3b8ff');
-    for (let i = 0; i < t.level; i++) {
-      const px = t.x + (i - (t.level - 1) / 2) * 8;
-      poly(c, [[px, t.y + 21], [px + 3.5, t.y + 25], [px, t.y + 29], [px - 3.5, t.y + 25]], '#e8b84b');
-    }
+    const pips = t.paths.flatMap((n, i) => Array(n).fill(PATH_COLORS[i]));
+    pips.forEach((color, i) => {
+      const px = t.x + (i - (pips.length - 1) / 2) * 7.5;
+      poly(c, [[px, t.y + 21], [px + 3.5, t.y + 25], [px, t.y + 29], [px - 3.5, t.y + 25]], color);
+    });
     if (t.charge >= 1) {
       const top = t.y - 64 + Math.sin(now * 5) * 3;
       c.outline = 1.5;
@@ -460,6 +466,7 @@ export function draw(c, g, view, dt, now) {
     const t = g.towers.find((q) => q.id === p.tower);
     if (t) fx.projectile(c, p, t.char, t, g.enemies.find((q) => q.id === p.target), now, dt);
   }
+  for (const q of g.clones) fx.clone(c, q, TOWERS.caos.color, now);
   fx.draw(c, 1);
 
   const boss = g.enemies.find((e) => ENEMIES[e.type].boss);

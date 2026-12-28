@@ -78,7 +78,7 @@ export const STAGES = [
     ],
   },
   {
-    id: 'templo', name: 'Templo Celestial', reward: 'sagrada', hp: 0.82, bossHp: 0.8, gold: 1100,
+    id: 'templo', name: 'Templo Celestial', reward: 'sagrada', hp: 0.76, bossHp: 0.8, gold: 1100,
     path: [[-30, 170], [730, 170], [730, 440], [250, 440], [250, 60], [490, 60], [490, 310]],
     waves: [
       [w('alado', 10, 0.9)],

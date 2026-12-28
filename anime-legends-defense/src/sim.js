@@ -1,8 +1,8 @@
 // Núcleo determinístico: estado + comandos + step(dt). Sem DOM, para rodar igual no servidor (co-op).
-import { CONFIG, TOWERS, ENEMIES, STAGES, MAP, UPGRADE_COST, PRIORITIES } from './data.js';
+import { CONFIG, TOWERS, ENEMIES, STAGES, MAP, PATHS, PRIORITIES } from './data.js';
 import {
   ROUTES, pointAt, dist2d, routeOf, computeStats, auras, targetable, targetsInRange,
-  applyStatus, dealDamage, emit,
+  applyStatus, dealDamage, emit, shove, builtStats,
 } from './combat.js';
 
 export const stageOf = (g) => STAGES.find((s) => s.id === g.stage);
@@ -13,7 +13,7 @@ export function createGame({ seed = Date.now(), stage = STAGES[0].id, squad = nu
   return {
     stage, squad, stars,
     seed: seed >>> 0, time: 0, gold, core: CONFIG.core, wave: 0, waveTime: 0,
-    phase: 'build', towers: [], enemies: [], projectiles: [], queue: [], events: [], nextId: 1, kills: 0,
+    phase: 'build', towers: [], enemies: [], projectiles: [], zones: [], clones: [], queue: [], events: [], nextId: 1, kills: 0,
   };
 }
 
@@ -41,9 +41,14 @@ export function canPlace(g, x, y, ignoreId) {
   return !g.towers.some((t) => t.id !== ignoreId && Math.hypot(x - t.x, y - t.y) < r * 2);
 }
 
-export function upgradeCost(tower) {
-  const mult = UPGRADE_COST[tower.level - 1];
-  return mult ? Math.round(TOWERS[tower.char].cost * mult) : null;
+export const upgradeCost = (tower, path) => Math.round(TOWERS[tower.char].cost * PATHS.cost[tower.paths[path]]);
+// Por que este caminho não pode subir agora (null = pode).
+export function upgradeBlock({ paths }, path) {
+  if (paths[path] >= PATHS.max) return 'Caminho completo.';
+  const others = paths.filter((_, i) => i !== path);
+  if (!paths[path] && others.filter(Boolean).length >= PATHS.open) return 'Fechado: só dois caminhos por personagem.';
+  if (paths[path] >= PATHS.second && others.some((n) => n > PATHS.second)) return `Só um caminho passa do nível ${PATHS.second}.`;
+  return null;
 }
 export const sellValue = (tower) => Math.floor(tower.invested * CONFIG.sellRefund);
 
@@ -73,7 +78,7 @@ const COMMANDS = {
     const { cost } = TOWERS[char];
     if (g.gold < cost) return fail('Ouro insuficiente.');
     g.gold -= cost;
-    g.towers.push({ id: g.nextId++, char, x, y, level: 1, branch: null, priority: 'first', cooldown: 0, charge: 0, stun: 0, formUntil: 0, shots: 0, damageDone: 0, invested: cost });
+    g.towers.push({ id: g.nextId++, char, x, y, paths: [0, 0, 0], focus: null, priority: 'first', cooldown: 0, charge: 0, stun: 0, formUntil: 0, shots: 0, damageDone: 0, invested: cost });
     return OK;
   },
   move(g, { id, x, y }) {
@@ -91,17 +96,17 @@ const COMMANDS = {
     g.towers.splice(g.towers.indexOf(t), 1);
     return OK;
   },
-  upgrade(g, { id, branch }) {
+  upgrade(g, { id, path }) {
     const t = g.towers.find((q) => q.id === id);
     if (!t) return fail('Personagem não encontrado.');
-    const cost = upgradeCost(t);
-    if (cost === null) return fail('Nível máximo.');
-    if (t.level === 2 && branch !== 'a' && branch !== 'b') return fail('Escolha um caminho.');
+    if (![0, 1, 2].includes(path)) return fail('Escolha um caminho.');
+    const block = upgradeBlock(t, path);
+    if (block) return fail(block);
+    const cost = upgradeCost(t, path);
     if (g.gold < cost) return fail('Ouro insuficiente.');
     g.gold -= cost;
     t.invested += cost;
-    if (t.level === 2) t.branch = branch;
-    t.level += 1;
+    t.paths[path] += 1;
     return OK;
   },
   priority(g, { id, value }) {
@@ -154,7 +159,7 @@ function castUlt(g, t) {
   const alive = g.enemies.filter((e) => !e.dead);
   if (u.kind === 'judgement') {
     for (const e of alive) {
-      applyStatus(g, e, 'mark', u.duration);
+      applyStatus(g, e, 'mark', u.duration, stats.markBonus);
       hit(e, power);
     }
   } else if (u.kind === 'form') {
@@ -197,43 +202,91 @@ function onHit(g, tower, stats, target, amount, crit) {
   const wasMarked = target.status.mark > 0;
   const opts = { type: stats.damageType, element: stats.element, pen: stats.armorPen, tower, stats, crit };
   const near = (radius) => g.enemies.filter((e) => e !== target && !e.dead && dist2d(e, target) <= radius && (stats.air || !ENEMIES[e.type].flying));
-  const afflict = (e) => {
+  const color = TOWERS[tower.char].color;
+  const strike = (e, base) => {
+    const crush = stats.crush ? e.maxHp * stats.crush * (ENEMIES[e.type].boss ? CONFIG.crushBoss : 1) : 0;
+    dealDamage(g, e, base + crush, opts);
+    if (stats.reap && !e.dead && !ENEMIES[e.type].boss && e.hp < e.maxHp * stats.reap) {
+      e.hp = 0;
+      e.dead = true;
+      emit(g, { kind: 'reap', x: e.x, y: e.y, color });
+    }
     if (random(g) > stats.statusChance) return;
-    if (stats.slow) applyStatus(g, e, 'slow', 1.5, stats.slow);
+    if (stats.shred) applyStatus(g, e, 'shred', 4, stats.shred);
+    if (stats.mark) applyStatus(g, e, 'mark', stats.mark, stats.markBonus);
+    if (stats.soak) applyStatus(g, e, 'soak', 4, stats.soak);
+    if (stats.slow) applyStatus(g, e, 'slow', 2, stats.slow);
     if (stats.burn) applyStatus(g, e, 'burn', 3, stats.burn);
     if (stats.stunOnHit) applyStatus(g, e, 'stun', stats.stunOnHit);
     if (stats.silence) applyStatus(g, e, 'silence', stats.silence);
+    if (stats.freezeEvery && tower.shots % stats.freezeEvery === 0) applyStatus(g, e, 'freeze', stats.freezeTime);
+    if (stats.knock) shove(g, e, stats.knock);
+    if (stats.warp && random(g) < stats.warp) {
+      const { x, y } = e;
+      if (shove(g, e, stats.warpDistance)) emit(g, { kind: 'warp', x, y, tx: e.x, ty: e.y, color });
+    }
   };
 
-  dealDamage(g, target, amount, opts);
-  if (stats.shred) applyStatus(g, target, 'shred', stats.mark ?? 4, stats.shred);
-  if (stats.mark) applyStatus(g, target, 'mark', stats.mark);
-  if (stats.execute && wasMarked && !ENEMIES[target.type].boss && target.hp < target.maxHp * stats.execute) {
-    target.hp = 0;
-    target.dead = true;
+  const splashed = stats.splash ? near(stats.splash) : [];
+  strike(target, amount);
+  for (const e of splashed) strike(e, amount);
+  if (stats.splash) emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.splash, element: stats.element, color });
+  if (stats.spread && wasMarked) {
+    emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.spread, element: stats.element, color });
+    for (const e of near(stats.spread)) {
+      strike(e, amount * stats.echo);
+      applyStatus(g, e, 'mark', 4, target.power.mark);
+    }
   }
-  if (stats.freezeEvery && tower.shots % stats.freezeEvery === 0) for (const e of [target, ...near(stats.splash ?? 0)]) applyStatus(g, e, 'freeze', 1.2);
+  if (stats.pull) {
+    const air = Boolean(ENEMIES[target.type].flying);
+    const group = [target, ...near(stats.pull)].filter((e) => Boolean(ENEMIES[e.type].flying) === air);
+    const rear = Math.min(...group.map((e) => e.dist));
+    for (const e of group) shove(g, e, stats.pull, rear);
+    emit(g, { kind: 'pull', x: target.x, y: target.y, radius: stats.pull, color });
+  }
+  if (stats.pool) g.zones.push({ x: target.x, y: target.y, radius: stats.poolRadius, until: g.time + stats.pool, tower: tower.id, stats, color });
+}
 
-  if (stats.splash) {
-    emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.splash, element: stats.element, color: TOWERS[tower.char].color });
-    for (const e of near(stats.splash)) {
-      dealDamage(g, e, amount, opts);
-      afflict(e);
+// Lava: dano contínuo em quem está no chão; também bloqueia a cura.
+function zoneStep(g, dt) {
+  g.zones = g.zones.filter((z) => z.until > g.time);
+  for (const z of g.zones) {
+    const tower = g.towers.find((t) => t.id === z.tower);
+    for (const e of g.enemies) {
+      if (e.dead || ENEMIES[e.type].flying || dist2d(e, z) > z.radius) continue;
+      dealDamage(g, e, z.stats.damage * dt, { type: 'magic', element: z.stats.element, raw: true, tower, stats: z.stats });
+      applyStatus(g, e, 'burn', 0.3, 0);
+      if (z.stats.poolSlow) applyStatus(g, e, 'slow', 0.3, z.stats.poolSlow);
     }
-    afflict(target);
-  } else if (stats.spread) {
-    if (wasMarked) {
-      emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.spread, element: stats.element, color: TOWERS[tower.char].color });
-      for (const e of near(stats.spread)) {
-        applyStatus(g, e, 'mark', 4);
-        dealDamage(g, e, amount * stats.echo, opts);
-        afflict(e);
-      }
-      afflict(target);
-    }
-  } else {
-    afflict(target);
   }
+}
+
+// Clones correm pela estrada no sentido contrário e gastam um golpe por inimigo.
+const CLONE_SPEED = 90;
+function spawnClone(g, t, stats, amount, crit) {
+  const route = ROUTES[g.stage].ground;
+  let dist = 0;
+  for (let d = 0; d <= route.length; d += 10) {
+    const [x, y] = pointAt(route, d);
+    if (Math.hypot(x - t.x, y - t.y) <= stats.range) dist = d;
+  }
+  const [x, y] = pointAt(route, dist);
+  g.clones.push({ x, y, dist, left: stats.clones, hit: [], tower: t.id, stats, amount, crit });
+}
+function cloneStep(g, c, dt) {
+  const t = g.towers.find((q) => q.id === c.tower);
+  c.dist -= CLONE_SPEED * dt;
+  if (!t || c.dist <= 0) return false;
+  [c.x, c.y] = pointAt(ROUTES[g.stage].ground, c.dist);
+  for (const e of g.enemies) {
+    if (!c.left) break;
+    if (ENEMIES[e.type].flying || c.hit.includes(e.id) || !targetable(g, c.stats, e) || dist2d(e, c) > ENEMIES[e.type].size + 10) continue;
+    c.hit.push(e.id);
+    c.left -= 1;
+    onHit(g, t, c.stats, e, c.amount, c.crit);
+  }
+  return c.left > 0;
 }
 
 function towerStep(g, t, dt) {
@@ -248,16 +301,40 @@ function towerStep(g, t, dt) {
   t.cooldown -= dt;
   if (t.cooldown > 0) return;
   const stats = computeStats(g, t);
-  const targets = targetsInRange(g, t, stats).slice(0, stats.targets ?? 1);
-  if (!targets.length) return;
+  const inRange = targetsInRange(g, t, stats);
+  if (!inRange.length) return;
   t.cooldown = 1 / stats.rate;
   t.shots += 1;
-  for (const e of targets) {
+  const { color } = TOWERS[t.char];
+  const roll = () => {
     const crit = random(g) < stats.critChance;
-    const amount = stats.damage * (crit ? stats.critDamage : 1);
+    return [stats.damage * (crit ? stats.critDamage : 1), crit];
+  };
+  if (stats.pulse) {
+    emit(g, { kind: 'pulse', x: t.x, y: t.y, radius: stats.range, element: stats.element, color });
+    for (const e of inRange) onHit(g, t, stats, e, ...roll());
+    return;
+  }
+  if (stats.clones) {
+    spawnClone(g, t, stats, ...roll());
+    return;
+  }
+  for (const e of inRange.slice(0, stats.targets ?? 1)) {
+    let [amount, crit] = roll();
+    if (stats.ramp) {
+      t.focus = { id: e.id, n: t.focus?.id === e.id ? Math.min(CONFIG.rampMax, t.focus.n + 1) : 0 };
+      amount *= 1 + stats.ramp * t.focus.n;
+    }
+    if (stats.pierce) {
+      const a = Math.atan2(e.y - t.y, e.x - t.x);
+      const line = { ax: t.x, ay: t.y, bx: t.x + Math.cos(a) * stats.range, by: t.y + Math.sin(a) * stats.range };
+      emit(g, { kind: 'beam', char: t.char, x: t.x, y: t.y, tx: line.bx, ty: line.by, width: stats.pierce, color });
+      for (const q of g.enemies) if (targetable(g, stats, q) && segmentDistance(q.x, q.y, line) <= stats.pierce + ENEMIES[q.type].size) onHit(g, t, stats, q, amount, crit);
+      continue;
+    }
     emit(g, { kind: 'shot', char: t.char, x: t.x, y: t.y, tx: e.x, ty: e.y, crit });
     if (stats.projectileSpeed) {
-      g.projectiles.push({ x: t.x, y: t.y, target: e.id, tower: t.id, stats, amount, crit, color: TOWERS[t.char].color });
+      g.projectiles.push({ x: t.x, y: t.y, target: e.id, tower: t.id, stats, amount, crit, color });
     } else {
       onHit(g, t, stats, e, amount, crit);
     }
@@ -318,11 +395,11 @@ function bossStep(g, e, def, dt) {
 function enemyStep(g, e, dt) {
   const def = ENEMIES[e.type];
   if (def.boss) bossStep(g, e, def, dt);
+  const stopped = e.status.freeze > 0 || e.status.stun > 0 || e.casting > 0;
   if (e.status.burn > 0) dealDamage(g, e, e.power.burn * dt, { element: 'fire', raw: true });
-  else if (def.regen && !e.dead && !(e.status.silence > 0)) e.hp = Math.min(e.maxHp, e.hp + def.regen * dt);
+  else if (def.regen && !stopped && !(e.status.silence > 0)) e.hp = Math.min(e.maxHp, e.hp + def.regen * dt);
   if (e.dead) return;
 
-  const stopped = e.status.freeze > 0 || e.status.stun > 0 || e.casting > 0;
   if (def.summon && !stopped && !(e.status.silence > 0) && (e.timer += dt) >= def.summon.every) {
     e.timer = 0;
     spawnEnemy(g, def.summon.enemy, { dist: Math.max(0, e.dist - 20), summoned: true });
@@ -361,13 +438,15 @@ export function step(g, dt) {
     while (g.queue.length && g.queue[0].at <= g.waveTime) spawnEnemy(g, g.queue.shift().enemy);
   }
 
-  const detectors = g.towers.filter((t) => TOWERS[t.char].stats.detectAura && !(t.stun > 0));
+  const detectors = g.towers.filter((t) => builtStats(t).detectAura && !(t.stun > 0));
   const ranges = detectors.map((t) => computeStats(g, t).range);
   for (const e of g.enemies) e.revealed = detectors.some((t, i) => dist2d(t, e) <= ranges[i]);
 
   for (const e of [...g.enemies]) if (!e.dead) enemyStep(g, e, dt);
   for (const t of g.towers) towerStep(g, t, dt);
   g.projectiles = g.projectiles.filter((p) => projectileStep(g, p, dt));
+  g.clones = g.clones.filter((c) => cloneStep(g, c, dt));
+  zoneStep(g, dt);
 
   const alive = [];
   const dead = [];
@@ -384,9 +463,11 @@ export function step(g, dt) {
   if (g.core <= 0) {
     g.phase = 'lost';
   } else if (g.phase === 'wave' && !g.queue.length && !g.enemies.length) {
-    g.gold += CONFIG.waveBonus(g.wave);
+    g.gold += CONFIG.waveBonus(g.wave) + g.towers.reduce((sum, t) => sum + (builtStats(t).income ?? 0), 0);
     healCore(g, Math.max(0, ...g.towers.map((t) => computeStats(g, t).coreHeal ?? 0)));
     g.projectiles = [];
+    g.zones = [];
+    g.clones = [];
     for (const t of g.towers) t.stun = 0;
     g.phase = g.wave >= stageOf(g).waves.length ? 'won' : 'build';
   }

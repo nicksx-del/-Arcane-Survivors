@@ -1,5 +1,5 @@
 // Jogador automático para validar balanceamento: compra numa ordem fixa, no ponto que cobre mais rota.
-import { createGame, command, step, canPlace } from '../src/sim.js';
+import { createGame, command, step, canPlace, upgradeBlock } from '../src/sim.js';
 import { ROUTES, pointAt } from '../src/combat.js';
 import { TOWERS, ENEMIES, MAP } from '../src/data.js';
 
@@ -22,20 +22,20 @@ function bestSpot(g, char) {
   return best;
 }
 
-// order: ['lilith', 'kaito', 'lilith+', 'kaito+b', ...] — "+" melhora, "+a"/"+b" escolhe o ramo.
+// order: ['lilith', 'kaito', 'lilith+2', ...]: "+2" sobe um nível no caminho 2 da primeira cópia que ainda puder.
 export function play(order, { seed = 1, stage, stars, useUlts = true, onWave, onStep } = {}) {
   const g = createGame({ seed, stage, stars });
   const todo = [...order];
   const buy = () => {
     while (todo.length) {
-      const [char, branch] = todo[0].split('+');
-      if (branch === undefined) {
+      const [char, n] = todo[0].split('+');
+      if (n === undefined) {
         const spot = bestSpot(g, char);
         if (g.gold < TOWERS[char].cost) return;
         command(g, { type: 'place', char, ...spot });
       } else {
-        const t = g.towers.find((q) => q.char === char && q.level === (branch ? 2 : 1));
-        if (t && !command(g, { type: 'upgrade', id: t.id, branch }).ok) return;
+        const t = g.towers.find((q) => q.char === char && !upgradeBlock(q, n - 1));
+        if (t && !command(g, { type: 'upgrade', id: t.id, path: n - 1 }).ok) return;
       }
       todo.shift();
     }
@@ -58,5 +58,9 @@ export function play(order, { seed = 1, stage, stars, useUlts = true, onWave, on
   return { phase: g.phase, wave: g.wave, core: g.core };
 }
 
-export const SQUAD = ['lilith', 'kaito', 'lilith+', 'sora', 'haru', 'kaito+', 'ryuji', 'mizuki', 'lilith+a', 'haru+', 'lilith', 'lilith+', 'lilith+b', 'kaito+b', 'ryuji+', 'sora+', 'haru+a', 'ryuji+a', 'sora+a', 'kaito', 'kaito+', 'kaito+b', 'haru', 'haru+', 'haru+a', 'ryuji', 'ryuji+', 'ryuji+b', 'mizuki+', 'mizuki+b', 'sora'];
-export const mono = (c) => [c, c, `${c}+`, `${c}+a`, `${c}+`, `${c}+b`];
+export const SQUAD = [
+  'lilith', 'kaito', 'haru', 'kaito+1', 'mizuki', 'sora', 'ryuji', 'kaito+1', 'ryuji+2', 'haru+1', 'haru+1', 'lilith+3', 'kaito+2',
+  'kaito+2', 'sora+2', 'lilith+2', 'ryuji+1', 'lilith+2', 'kaito+1', 'ryuji+1', 'kaito', 'haru+2', 'ryuji+1', 'mizuki+2', 'ryuji+2', 'kaito+2',
+  'kaito+2', 'kaito+2', 'ryuji', 'mizuki+2', 'mizuki+2', 'lilith+2', 'sora+2', 'sora+2', 'haru+2', 'kaito+1', 'kaito+2', 'ryuji+3',
+];
+export const mono = (c) => [c, c, ...Array(2).fill([1, 1, 2, 2, 1, 1]).flat().map((p) => `${c}+${p}`)];

@@ -45,7 +45,7 @@ relógio ───────────────▶ sim.step(estado, 1/60)
 ## 4. Modelo de dados (Etapas 2 e 3)
 
 ```ts
-CharacterDef  { id, name, rarity, classes[], element, faction, baseStats, attack, ult, passive, upgrades, branches }
+CharacterDef  { id, name, rarity, role, job, element, faction, baseStats, attack, ult, passive, paths[3][4] }
 OwnedCharacter{ defId, level, ascension, awakening, fragments, passiveId?, gear: {weapon?, armor?, accessory?, relic?} }
 ItemDef       { id, slot, rarity, main: Modifier, secondaryPool: Modifier[], effects: Effect[] }
 OwnedItem     { uid, defId, level, secondaries: Modifier[] }

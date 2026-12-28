@@ -1,7 +1,9 @@
 // Peças visuais de herói compartilhadas entre a partida e o menu.
-import { TOWERS, CONFIG } from './data.js';
+import { TOWERS, CONFIG, PATHS } from './data.js';
+import { mods, traits } from './text.js';
 import { drawHero, drawEnemy, makeFx, RARITY } from './render.js';
 import { ICONS, ROLES } from './icons.js';
+import { ATTACKS } from './fx.js';
 import { faceUrl } from './sprites.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -17,47 +19,24 @@ export function portrait(char) {
 export const badge = (r) => `<span class="rar" style="--r:${RARITY[r].color}" role="img" aria-label="${RARITY[r].name}">${RARITY[r].short}</span>`;
 
 export const roleMark = (char) => {
-  const role = ROLES[TOWERS[char].classes[0]];
-  return `<span class="role" style="--k:${role.color}">${role.icon}</span>`;
+  const { role, job } = TOWERS[char];
+  return `<span class="role" style="--k:${ROLES[role].color}">${ICONS[job[2]]}</span>`;
 };
 
-export const pct = (v) => `${Math.round(v * 100)}%`;
-// O que o herói faz, lido dos atributos atuais: melhorias aparecem aqui sem texto extra.
-function traits(s) {
-  return [
-    s.mark && ['mark', `Marca: alvo recebe +${pct(CONFIG.markBonus)} de dano`],
-    s.shred && ['stun', `Corrói ${pct(s.shred)} da armadura`],
-    s.vsMarked && ['hunt', `+${pct(s.vsMarked)} de dano em marcados`],
-    s.bossDamage && ['boss', `+${pct(s.bossDamage)} de dano em chefes`],
-    s.execute && ['hunt', `Elimina marcados abaixo de ${pct(s.execute)} de vida`],
-    s.spread && ['jump', `Em marcados, salta aos próximos (${pct(s.echo)} do dano)`],
-    s.splash && ['splash', 'Explosão em área'],
-    s.burn && ['burn', 'Queima e bloqueia a cura'],
-    s.slow && ['slow', `Reduz ${pct(s.slow)} da velocidade`],
-    s.freezeEvery && ['blizzard', `Congela a cada ${s.freezeEvery} golpes`],
-    s.stunOnHit && ['stun', 'Atordoa ao acertar'],
-    s.auraRate && ['aura', `Aliados próximos atacam ${pct(s.auraRate)} mais rápido`],
-    s.auraDamage && ['aura', `Aliados próximos causam +${pct(s.auraDamage)} de dano`],
-    s.auraRange && ['aura', `Aliados próximos alcançam ${pct(s.auraRange)} mais longe`],
-    s.auraCharge && ['aura', `Supremas próximas carregam ${pct(s.auraCharge)} mais rápido`],
-    s.ward && ['ward', 'Aliados próximos não são atordoados'],
-    s.coreHeal && ['heal', `Cura ${s.coreHeal} de núcleo por onda`],
-    s.silence && ['silence', 'Silencia: sem cura nem invocação'],
-    s.targets && ['multi', `Atinge ${s.targets} alvos por vez`],
-    s.detectAura ? ['eye', 'Revela invisíveis para todos'] : s.detect && ['eye', 'Enxerga invisíveis'],
-    s.air ? ['air', 'Acerta voadores'] : ['noair', 'Não acerta voadores', true],
-  ].filter(Boolean);
-}
 export const traitList = (s) => traits(s).map(([icon, text, bad]) => `<li${bad ? ' class="bad"' : ''}>${ICONS[icon]}${text}</li>`).join('');
 const BARS = [['Dano', 'damage', 100, (v) => Math.round(v)], ['Cadência', 'rate', 3, (v) => `${v.toFixed(2)}/s`], ['Alcance', 'range', 240, (v) => Math.round(v)]];
 export const bars = (s) => BARS.map(([name, k, max, show]) => `<dt>${name}</dt><dd><i style="width:${Math.min(100, (s[k] / max) * 100)}%"></i></dd><dd>${show(s[k])}</dd>`).join('');
 export const head = (char, sub) => {
   const def = TOWERS[char];
-  const role = ROLES[def.classes[0]];
+  const role = ROLES[def.role];
   return `<header style="--r:${RARITY[def.rarity].color}"><span id="face"></span><div><h2>${def.name}</h2><small>${sub}</small></div>${badge(def.rarity)}<button class="close" aria-label="Fechar">${ICONS.close}</button></header>
-    <p class="does" style="--k:${role.color}">${roleMark(char)}<span><b>${role.label}</b>${role.does}</span></p>`;
+    <p class="does" style="--k:${role.color}">${roleMark(char)}<span><b>${def.job[0]}</b>${def.job[1]}</span></p>`;
 };
 export const ultLine = (def) => `<p class="ultline" style="--c:${def.color}"><span class="sigil"><span>${ICONS[def.ult.kind]}</span></span><span><b>${def.ult.name}</b>${def.ult.desc}</span></p>`;
+
+// Caminhos como em Bloons: cor por função, quatro degraus cada.
+export const pathName = (def, i) => (i === 1 ? def.job[0] : PATHS.names[i]);
+export const pathList = (def) => `<div class="paths"><p>Dois caminhos por personagem: um vai até o nível ${PATHS.max}, o outro até o ${PATHS.second}.</p>${def.paths.map((path, i) => `<details class="p${i}"${i === 1 ? ' open' : ''}><summary>${pathName(def, i)}</summary><ol>${path.map((q) => `<li><b>${q.name}</b> ${mods(q)}</li>`).join('')}</ol></details>`).join('')}</div>`;
 
 export const starRow = (n) => (n ? `<span class="stars" aria-label="${n} estrelas de repetido">${'★'.repeat(n)}</span>` : '');
 export const GEM = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z" fill="#5fd9ff"/><path d="M7 3l5 6 5-6M2 9h20M12 9v12" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.3"/></svg>';
@@ -100,12 +79,21 @@ export function playDemo(demo, char, now) {
     if (def.stats.splash) fx.absorb([{ kind: 'boom', ...spot, radius: 34 }]);
     fx.absorb([{ kind: 'hit', ...spot, id: 1, fromX: hero.x, fromY: hero.y, crit: false }]);
   };
-  if (at(0.7) || at(1.7)) {
+  if ((at(0.7) || at(1.7)) && ATTACKS[char].pulse) {
+    fx.absorb([{ kind: 'pulse', x: hero.x, y: hero.y, radius: foe.x - hero.x, element: def.stats.element, color: def.color }]);
+    land();
+  } else if ((at(0.7) || at(1.7)) && ATTACKS[char].beam) {
+    fx.absorb([{ kind: 'beam', x: hero.x, y: hero.y, tx: w * 0.97, ty: foe.y, width: def.stats.pierce, color: def.color }]);
+    land();
+  } else if ((at(0.7) || at(1.7)) && ATTACKS[char].clones) {
+    act.clone = { x: hero.x, y: hero.y };
+  } else if (at(0.7) || at(1.7)) {
     fx.absorb([{ kind: 'shot', char, x: hero.x, y: hero.y, tx: foe.x, ty: foe.y }]);
     if (def.stats.projectileSpeed) act.shot = { x: hero.x, y: hero.y };
     else land();
   }
   if (at(2.7)) fx.absorb([{ kind: 'ult', char, x: hero.x, y: hero.y }], null, { local: true });
+  if (act.clone && (act.clone.x += 150 * dt) >= foe.x) { act.clone = null; land(); }
   if (act.shot) {
     act.shot.x += def.stats.projectileSpeed * 0.6 * dt;
     act.shot.y += ((foe.y - hero.y) * def.stats.projectileSpeed * 0.6 * dt) / (foe.x - hero.x);
@@ -116,9 +104,11 @@ export function playDemo(demo, char, now) {
   const blow = fx.hurtOf(1)?.k ?? 0;
   const beat = [0.7, 1.7].map((q) => act.t - q).find((q) => q >= 0 && q < 0.4);
   const push = beat === undefined ? 0 : beat < 0.07 ? beat / 0.07 : 1 - (beat - 0.07) / 0.33;
+  if (def.stats.pool) fx.lava(c, { x: foe.x, y: foe.y + 10, radius: 30, until: 9, color: def.color }, act.t > 1 ? 0 : 9, s);
   fx.draw(c, 0);
   drawEnemy(c, 'rastejante', foe.x + blow * 6, foe.y, 0, { scale: 1.25, hurt: blow });
   drawHero(c, char, hero.x, hero.y + 20, { frame: act.t > 2.7 ? 'ult' : beat !== undefined ? 'attack' : 'idle', now: s, push });
   if (act.shot) fx.projectile(c, act.shot, char, hero, foe, s, dt);
+  if (act.clone) fx.clone(c, { ...act.clone, dist: 0 }, def.color, s);
   fx.draw(c, 1);
 }

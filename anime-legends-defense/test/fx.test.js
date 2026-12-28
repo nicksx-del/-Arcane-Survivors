@@ -8,7 +8,8 @@ test('todo herói tem um ataque desenhado que combina com o tipo de golpe', () =
   for (const [char, def] of Object.entries(TOWERS)) {
     const look = ATTACKS[char];
     assert.ok(look, char);
-    if (def.stats.projectileSpeed === 0) assert.ok(look.slash || look.slam, `${char} é corpo a corpo`);
+    if (def.stats.pierce || def.stats.pulse || def.stats.clones) assert.ok(look.beam || look.pulse || look.clones, char);
+    else if (def.stats.projectileSpeed === 0) assert.ok(look.slash || look.slam, `${char} é corpo a corpo`);
     else assert.ok(SHOT_NAMES.includes(look.shot), `${char} precisa de projétil`);
   }
 });

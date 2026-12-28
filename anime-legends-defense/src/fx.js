@@ -9,11 +9,11 @@ const { sin, cos, min, max, random, hypot, atan2 } = Math;
 export const ATTACKS = {
   lilith: { shot: 'chain' }, kaito: { slash: 2, size: 34 }, haru: { shot: 'fox', size: 1.2 }, ryuji: { shot: 'fire', size: 1.1 },
   sora: { shot: 'ice' }, mizuki: { shot: 'crystal' }, rin: { slash: 3, size: 27 }, miyu: { shot: 'star' },
-  kurohime: { shot: 'talisman' }, dante: { shot: 'fire', size: 1.45 }, shirogane: { shot: 'rune' }, yuna: { shot: 'lance', size: 1.2 },
+  kurohime: { shot: 'talisman' }, dante: { shot: 'fire', size: 1.45 }, shirogane: { shot: 'rune' }, yuna: { beam: true },
   ren: { shot: 'blade', size: 1.35 }, marina: { shot: 'water', size: 1.15 }, kaizen: { slam: true, size: 44 }, celeste: { shot: 'feather' },
   takeshi: { shot: 'blade', size: 1.35 }, meiko: { shot: 'snow', size: 1.1 }, daichi: { shot: 'sun' }, despertar: { slash: 2, size: 46 },
   vazio: { shot: 'void', size: 1.3 }, deusa: { shot: 'halo', size: 1.2 }, dimensao: { shot: 'void' }, sombras: { shot: 'wisp', size: 1.1 },
-  sagrada: { shot: 'halo' }, gelo: { shot: 'ice', size: 1.25 }, chamas: { shot: 'fire' }, caos: { shot: 'wisp' },
+  sagrada: { shot: 'halo' }, gelo: { pulse: true }, chamas: { shot: 'fire' }, caos: { clones: true },
 };
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -296,6 +296,47 @@ export function createFx({ fox = null, face = () => null } = {}) {
     }
   }
 
+  // lança: feixe que atravessa a linha toda, com ponta afiada e rastro que afina
+  function beam(e) {
+    const pal = paletteOf(e.color);
+    const a = atan2(e.ty - e.y, e.tx - e.x);
+    const len = hypot(e.tx - e.x, e.ty - e.y);
+    show(1, 0.3, (c, k, t) => {
+      const head = len * min(1, t / 0.07);
+      const tail = len * max(0, (t - 0.1) / 0.2);
+      c.translate(e.x, e.y); c.rotate(a);
+      c.globalAlpha = min(1, k * 2);
+      for (const [w, color] of [[1.15, pal.dark], [0.8, pal.mid], [0.35, '#ffffff']]) {
+        const h = e.width * w * (0.35 + k * 0.65);
+        shape(c, [[tail, 0], [max(tail, head - 34), -h], [head + 12 * w, 0], [max(tail, head - 34), h]], color);
+      }
+    });
+    for (let i = 1; i < 5; i++) burst(e.x + (cos(a) * len * i) / 5, e.y + (sin(a) * len * i) / 5, 2, pal, { ...DUST.light, angle: a, spread: 0.8, speed: 160 });
+  }
+  function pulse(e) {
+    const pal = paletteOf(e.color);
+    wave(e.x, e.y + 8, e.radius * 1.25, pal.core, 9, 0.5);
+    wave(e.x, e.y + 8, e.radius * 1.05, pal.mid, 5, 0.5, 0.07);
+    stain(e.x, e.y + 4, e.radius * 0.9, '#dff4ff', 0.7);
+    for (let i = 0; i < 8; i++) burst(e.x + cos(i * 0.785) * 24, e.y + 8 + sin(i * 0.785) * 15, 2, pal, { ...DUST.ice, g: 60, angle: i * 0.785, spread: 0.5, speed: e.radius * 3.2 });
+  }
+  const vortex = (x, y, r, pal) => show(1, 0.42, (c, k, t) => {
+    c.globalAlpha = min(1, k * 2);
+    for (let i = 0; i < 4; i++) crescent(c, x, y, r * (0.35 + k * 0.75), -t * 13 + i * 1.57, -t * 13 + i * 1.57 + 1.15, 8 * k + 2, i % 2 ? pal.core : pal.mid);
+    disc(c, x, y, r * 0.42 * min(1, t / 0.08) * k, '#0b0418');
+  });
+  // foice que desce sobre quem foi eliminado
+  const reap = (e) => {
+    const pal = paletteOf(e.color);
+    show(1, 0.42, (c, k, t) => {
+      const turn = -2.4 + min(1, t / 0.14) * 3.2;
+      c.globalAlpha = min(1, k * 2);
+      c.translate(e.x, e.y - 14); c.rotate(turn);
+      crescent(c, 0, 0, 40, -1.1, 0.9, 20, pal.dark); crescent(c, 0, 0, 38, -1, 0.8, 14, pal.mid); crescent(c, 0, 0, 37, -0.9, 0.7, 6, '#ffffff');
+    });
+    burst(e.x, e.y, 8, pal, { ...DUST.shadow, speed: 150 });
+  };
+
   function shot(e) {
     const def = TOWERS[e.char];
     const look = ATTACKS[e.char];
@@ -491,6 +532,11 @@ export function createFx({ fox = null, face = () => null } = {}) {
         if (e.kind === 'hit') hit(e, options);
         else if (e.kind === 'shot') shot(e);
         else if (e.kind === 'boom') explosion(e.x, e.y, e.radius, paletteOf(e.color), e.element ?? 'fire');
+        else if (e.kind === 'beam') beam(e);
+        else if (e.kind === 'pulse') pulse(e);
+        else if (e.kind === 'pull') vortex(e.x, e.y, e.radius, paletteOf(e.color));
+        else if (e.kind === 'warp') { const pal = paletteOf(e.color); vortex(e.x, e.y, 34, pal); vortex(e.tx, e.ty, 34, pal); burst(e.tx, e.ty, 6, pal, { ...DUST.shadow, speed: 140 }); }
+        else if (e.kind === 'reap') reap(e);
         else if (e.kind === 'death') death(e);
         else if (e.kind === 'ult') { ult(e, g, options); show(0, 1.1, () => {}); shows.at(-1).caster = e.tower; }
         else if (e.kind === 'place') { const pal = paletteOf(e.color); pillar(e.x, e.y + 16, 34, pal, 0.4); wave(e.x, e.y + 16, 48, pal.core, 6); burst(e.x, e.y + 14, 10, pal, { shape: 'smoke', speed: 90, size: 6 }); burst(e.x, e.y, 9, pal, { shape: 'twinkle', g: -60, area: 30, life: 0.6 }); }
@@ -531,6 +577,33 @@ export function createFx({ fox = null, face = () => null } = {}) {
       if (layer !== 1) return;
       c.save();
       for (const p of parts) drawParticle(c, p);
+      c.restore();
+    },
+
+    // poça de lava: borda escura, corpo e bolhas; encolhe no último instante
+    lava(c, z, time, now) {
+      const pal = paletteOf(z.color);
+      const r = z.radius * min(1, (z.until - time) * 2.5);
+      c.save();
+      c.globalAlpha = 0.85;
+      for (const [q, color] of [[1, pal.dark], [0.86, pal.mid], [0.55, '#ffb347']]) {
+        c.fillStyle = color; c.beginPath();
+        c.ellipse(z.x, z.y + 4, r * q * (1 + sin(now * 3 + q * 4) * 0.04), r * q * 0.66, 0, 0, TAU); c.fill();
+      }
+      for (let i = 0; i < 3; i++) { const k = (now * 0.9 + i / 3 + z.x) % 1; c.globalAlpha = 1 - k; disc(c, z.x + cos(i * 2.4 + z.y) * r * 0.55, z.y + 4 + sin(i * 2.4 + z.y) * r * 0.3 - k * 7, 1.5 + k * 3, pal.core); }
+      c.restore();
+    },
+    // clone de sombra correndo pela estrada
+    clone(c, q, color, now) {
+      const pal = paletteOf(color);
+      const step = sin(now * 16 + q.dist * 0.05);
+      c.save();
+      c.translate(q.x, q.y - 8 - Math.abs(step) * 3);
+      glow(c, 0, 0, 24, pal.mid, 0.6);
+      shape(c, [[-4, 6], [-7 - step * 4, 17], [-2, 15], [0, 9], [2, 15], [7 + step * 4, 17], [4, 6]], pal.dark, 2);
+      shape(c, [[-8, 8], [-7, -4], [0, -9], [7, -4], [8, 8], [0, 11]], pal.dark, 2.5);
+      disc(c, 0, -10, 7.5, pal.mid); disc(c, 0, -9, 5.5, '#1a0b33');
+      disc(c, -2.4, -10, 1.5, '#fff'); disc(c, 2.4, -10, 1.5, '#fff');
       c.restore();
     },
 

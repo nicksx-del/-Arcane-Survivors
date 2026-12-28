@@ -24,32 +24,45 @@ export function pointAt(route, dist) {
 export const dist2d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const routeOf = (g, enemy) => ROUTES[g.stage][ENEMIES[enemy.type].flying ? 'air' : 'ground'];
 
+// Número fixo nunca piora o que outro caminho já deu. freezeEvery é o único em que menor é melhor.
 function applyMods(stats, mods) {
   for (const [k, v] of Object.entries(mods.mul ?? {})) stats[k] *= v;
-  Object.assign(stats, mods.set);
+  for (const [k, v] of Object.entries(mods.set ?? {})) {
+    stats[k] = typeof v !== 'number' || stats[k] === undefined ? v : k === 'freezeEvery' ? Math.min(stats[k], v) : Math.max(stats[k], v);
+  }
+}
+
+// Atributos com as melhorias compradas; refeitos só quando a torre evolui.
+const built = new WeakMap();
+export function builtStats(tower) {
+  const key = tower.paths.join();
+  let hit = built.get(tower);
+  if (hit?.key !== key) {
+    const def = TOWERS[tower.char];
+    const stats = { ...def.stats };
+    tower.paths.forEach((tier, i) => { for (let n = 0; n < tier; n++) applyMods(stats, def.paths[i][n]); });
+    built.set(tower, (hit = { key, stats }));
+  }
+  return hit.stats;
 }
 
 function ownStats(g, tower) {
-  const def = TOWERS[tower.char];
-  const s = { ...def.stats };
+  const s = { ...builtStats(tower) };
   s.damage *= 1 + CONFIG.starDamage * (g.stars[tower.char] ?? 0);
-  if (tower.level >= 2) applyMods(s, def.upgrades[0]);
-  if (tower.level >= 3) applyMods(s, def.branches[tower.branch]);
   if (tower.formUntil > g.time) {
-    for (const [k, v] of Object.entries(def.ult.form)) s[k] *= v;
+    for (const [k, v] of Object.entries(TOWERS[tower.char].ult.form)) s[k] *= v;
   }
   return s;
 }
 
 // Bônus de área mais forte entre os aliados que cobrem a torre; iguais não acumulam.
 const AURAS = ['auraRate', 'auraDamage', 'auraRange', 'auraCharge', 'ward'];
-const GIVES_AURA = new Set(Object.keys(TOWERS).filter((c) => [TOWERS[c].stats, ...Object.values(TOWERS[c].branches).map((b) => b.set ?? {})].some((s) => AURAS.some((k) => s[k]))));
 export function auras(g, tower) {
   const best = Object.fromEntries(AURAS.map((k) => [k, 0]));
   for (const ally of g.towers) {
-    if (ally === tower || ally.stun > 0 || !GIVES_AURA.has(ally.char)) continue;
-    const a = ownStats(g, ally);
-    if (dist2d(ally, tower) <= a.range) for (const k of AURAS) best[k] = Math.max(best[k], a[k] ?? 0);
+    if (ally === tower || ally.stun > 0) continue;
+    const a = builtStats(ally);
+    if (AURAS.some((k) => a[k]) && dist2d(ally, tower) <= a.range) for (const k of AURAS) best[k] = Math.max(best[k], a[k] ?? 0);
   }
   return best;
 }
@@ -105,7 +118,8 @@ export function emit(g, event) {
 export function applyStatus(g, enemy, name, duration, value = 0) {
   const def = ENEMIES[enemy.type];
   if (def.immune?.includes(name)) return;
-  if (name === 'slow' || name === 'burn' || name === 'shred') {
+  if (name === 'mark') value ||= CONFIG.markBonus;
+  if (name === 'slow' || name === 'burn' || name === 'shred' || name === 'mark' || name === 'soak') {
     if (name === 'slow') value *= 1 - (def.slowResist ?? 0);
     // o efeito mais forte prevalece; efeitos iguais só renovam a duração
     enemy.power[name] = enemy.status[name] > 0 ? Math.max(enemy.power[name], value) : value;
@@ -117,7 +131,10 @@ export function dealDamage(g, enemy, amount, { type, element, pen = 0, tower, st
   if (enemy.dead) return;
   const def = ENEMIES[enemy.type];
   let dmg = amount;
-  if (enemy.status.mark > 0) dmg *= (1 + CONFIG.markBonus) * (1 + (stats?.vsMarked ?? 0));
+  if (enemy.status.mark > 0) dmg *= (1 + enemy.power.mark) * (1 + (stats?.vsMarked ?? 0));
+  if (enemy.status.soak > 0 && type === 'magic') dmg *= 1 + enemy.power.soak;
+  if (enemy.status.freeze > 0) dmg *= 1 + (stats?.vsFrozen ?? 0);
+  if (def.flying) dmg *= 1 + (stats?.vsAir ?? 0);
   if (def.boss) dmg *= 1 + (stats?.bossDamage ?? 0);
   if (element && element !== 'none') dmg *= (def.weak?.[element] ?? 1) * (1 + (stats?.elementDamage ?? 0));
   if (!raw) {
@@ -133,4 +150,17 @@ export function dealDamage(g, enemy, amount, { type, element, pen = 0, tower, st
   enemy.hp -= dmg;
   if (enemy.hp <= 0) enemy.dead = true;
   if (!raw && tower) emit(g, { kind: 'hit', id: enemy.id, x: enemy.x, y: enemy.y, fromX: tower.x, fromY: tower.y, value: Math.round(dmg), crit, element, color: TOWERS[tower.char].color });
+}
+
+// Todo deslocamento forçado passa por aqui: chefes não se movem, elites resistem, e há um respiro entre um e outro.
+export function shove(g, enemy, distance, floor = 0) {
+  const def = ENEMIES[enemy.type];
+  if (enemy.dead || def.boss || g.time < (enemy.shoveAt ?? 0)) return false;
+  const to = Math.max(floor, enemy.dist - distance * (1 - (def.slowResist ?? 0)) * CONFIG.shoveFade ** (enemy.shoves ?? 0));
+  if (to >= enemy.dist) return false;
+  enemy.dist = to;
+  enemy.shoves = (enemy.shoves ?? 0) + 1;
+  enemy.shoveAt = g.time + CONFIG.shoveEvery;
+  [enemy.x, enemy.y] = pointAt(routeOf(g, enemy), to);
+  return true;
 }

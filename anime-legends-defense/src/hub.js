@@ -3,7 +3,7 @@ import { TOWERS, STAGES, ENEMIES } from './data.js';
 import { GACHA, BANNERS, readSave, pool, pull, payout, toggleSquad, unlocked } from './meta.js';
 import { drawBackdrop, RARITY } from './render.js';
 import { ROLES } from './icons.js';
-import { portrait, badge, roleMark, heroSheet, playDemo, starRow, GEM } from './sheet.js';
+import { portrait, badge, roleMark, heroSheet, playDemo, starRow, pathList, GEM } from './sheet.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'ald.save.v1';
@@ -103,7 +103,7 @@ function summonScreen() {
     <div class="art"></div>
     <div class="info"><h2>${banner.name}</h2>
       <p>${banner.featured.length ? `Metade das vezes que sair a raridade deles, vem um destes:` : 'Todos os heróis de invocação, sem destaque. É daqui que sai qualquer Secreto.'}</p>
-      <ul class="feat">${banner.featured.map((c) => `<li>${badge(TOWERS[c].rarity)}${TOWERS[c].name}<small>${ROLES[TOWERS[c].classes[0]].label}</small></li>`).join('')}</ul>
+      <ul class="feat">${banner.featured.map((c) => `<li>${badge(TOWERS[c].rarity)}${TOWERS[c].name}<small>${TOWERS[c].job[0]}</small></li>`).join('')}</ul>
       <dl class="pity"><dt>Lendário garantido em</dt><dd>${GACHA.pityLegendary - save.pity.legendary}</dd><dt>Mítico garantido em</dt><dd>${GACHA.pityMythic - save.pity.mythic}</dd></dl>
       <div class="pulls"></div></div></section>`);
   art.forEach((c, i) => {
@@ -155,7 +155,13 @@ function heroesScreen() {
   const order = Object.keys(RARITY).reverse();
   const all = Object.keys(TOWERS).sort((a, b) => Object.hasOwn(save.owned, b) - Object.hasOwn(save.owned, a) || order.indexOf(TOWERS[a].rarity) - order.indexOf(TOWERS[b].rarity));
   picked ??= save.squad[0];
-  const wrap = el(`<div class="heroes"><div><p class="count">${Object.keys(save.owned).length} de ${all.length} heróis e torres. Esquadrão: ${save.squad.length} de ${GACHA.squad}.</p><div class="grid"></div></div><aside class="detail"></aside></div>`);
+  const wrap = el(`<div class="heroes"><div><p class="count">${Object.keys(save.owned).length} de ${all.length} heróis e torres. Esquadrão: ${save.squad.length} de ${GACHA.squad}.</p></div><aside class="detail"></aside></div>`);
+  const grids = {};
+  for (const [id, role] of Object.entries(ROLES)) {
+    const group = el(`<section class="group" style="--k:${role.color}"><h2>${role.label}<small>${role.does}</small></h2><div class="grid"></div></section>`);
+    grids[id] = group.lastElementChild;
+    wrap.firstElementChild.append(group);
+  }
   for (const char of all) {
     const def = TOWERS[char];
     const own = Object.hasOwn(save.owned, char);
@@ -164,9 +170,9 @@ function heroesScreen() {
     b.id = `hero-${char}`;
     if (hidden) b.title = '???';
     b.setAttribute('aria-pressed', char === picked);
-    b.insertAdjacentHTML('beforeend', `${badge(def.rarity)}<span class="name">${hidden ? '???' : def.name}</span>${starRow(save.owned[char])}${save.squad.includes(char) ? '<span class="on">No time</span>' : ''}`);
+    b.insertAdjacentHTML('beforeend', `${badge(def.rarity)}<span class="name">${hidden ? '???' : `${def.name}<small>${def.job[0]}</small>`}</span>${starRow(save.owned[char])}${save.squad.includes(char) ? '<span class="on">No time</span>' : ''}`);
     b.onclick = () => { picked = char; render(); wrapOpen(true); };
-    wrap.querySelector('.grid').append(b);
+    grids[def.role].append(b);
   }
   const def = TOWERS[picked];
   const own = Object.hasOwn(save.owned, picked);
@@ -175,7 +181,7 @@ function heroesScreen() {
     side.innerHTML = `<header><h2>???</h2><button class="close" aria-label="Fechar">×</button></header><p>Um herói Secreto. A chance é de ${(GACHA.rates.secret * 100).toLocaleString('pt-BR')}% por invocação.</p>`;
   } else {
     const from = STAGES.find((s) => s.reward === picked);
-    side.innerHTML = `${heroSheet(picked, save.owned[picked])}<p class="paths"><b>Caminhos no nível 3</b>${Object.values(def.branches).map((q) => `<span><b>${q.name}</b>${q.desc}</span>`).join('')}</p>
+    side.innerHTML = `${heroSheet(picked, save.owned[picked])}${pathList(def)}
       <button class="big" id="equip">${own ? (save.squad.includes(picked) ? 'Tirar do esquadrão' : 'Pôr no esquadrão') : from ? `Vença ${from.name}` : 'Ir para Invocar'}</button>`;
     side.querySelector('#face').append(portrait(picked));
     const b = side.querySelector('#equip');
