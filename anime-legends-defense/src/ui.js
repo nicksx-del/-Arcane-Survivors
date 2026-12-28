@@ -1,8 +1,9 @@
 // HUD, entrada e laço principal. Toda ação do jogador passa por command().
 import { createGame, command, step, canPlace, upgradeCost, sellValue } from './sim.js';
 import { computeStats } from './combat.js';
-import { TOWERS, ENEMIES, WAVES, WAVE_HINTS, CONFIG, PRIORITIES } from './data.js';
-import { draw, drawHero, drawEnemy, resetEffects } from './render.js';
+import { TOWERS, ENEMIES, WAVES, WAVE_HINTS, CONFIG, PRIORITIES, MAP } from './data.js';
+import { draw, drawHero, drawEnemy, resetEffects, RARITY } from './render.js';
+import { ICONS } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('map');
@@ -10,9 +11,31 @@ const ctx = canvas.getContext('2d');
 const SAVE_KEY = 'ald.best.v1';
 const PRIORITY_NAMES = { first: 'Primeiro', last: 'Último', strongest: 'Mais forte (tipo)', weakest: 'Mais fraco', boss: 'Chefe', closest: 'Mais próximo', highestHp: 'Mais vida (agora)' };
 const CHARS = Object.keys(TOWERS);
+const ULT_KEYS = 'qwertyuiop';
 
 let g = createGame();
-let view = { selected: null, placing: null, moving: null, ghost: null, showNumbers: true };
+let view = { selected: null, placing: null, moving: null, ghost: null, showNumbers: true, cam: null };
+
+// Encaixa a área jogável no espaço livre entre o HUD (topo) e a bandeja (base).
+function fit() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const w = innerWidth;
+  const h = innerHeight;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const top = $('top').offsetHeight;
+  const portrait = h > w;
+  // em paisagem só a bandeja de heróis ocupa a base; balão e supremas ficam numa coluna à direita
+  const bottom = portrait ? $('dock').offsetHeight : $('squad').offsetHeight + 10;
+  const right = portrait ? 0 : $('action').offsetWidth + 14;
+  const s = Math.min((w - right) / MAP.width, (h - top - bottom) / MAP.height);
+  const oy = portrait ? top + 6 : top + (h - top - bottom - MAP.height * s) / 2;
+  view.cam = { w: canvas.width, h: canvas.height, s: s * dpr, ox: ((w - right - MAP.width * s) / 2) * dpr, oy: oy * dpr, dpr };
+  document.body.style.setProperty('--map-bottom', `${oy + MAP.height * s}px`);
+}
+addEventListener('resize', fit);
+const layout = new ResizeObserver(() => fit());
+for (const id of ['top', 'squad', 'dock', 'action']) layout.observe($(id));
 let speed = 1;
 let paused = false;
 let started = false;
@@ -21,16 +44,37 @@ let ultKey = '';
 let waveKey = '';
 let ended = false;
 let toastTimer = 0;
+const shown = {};
 
-function toast(message) {
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function pulse(el, name) {
+  if (calm.matches) return;
+  el.classList.remove(name);
+  void el.offsetWidth; // reinicia a animação
+  el.classList.add(name);
+}
+function reward(text) {
+  const n = document.createElement('span');
+  n.className = 'float';
+  n.textContent = text;
+  $('gold').parentElement.append(n);
+  setTimeout(() => n.remove(), 900);
+}
+
+function toast(message, error = false) {
   $('toast').textContent = message;
+  $('toast').classList.toggle('error', error);
   $('toast').classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1800);
 }
 function act(cmd) {
   const r = command(g, cmd);
-  if (!r.ok) toast(r.error);
+  if (!r.ok) toast(r.error, true);
+  else if (cmd.type === 'place' || cmd.type === 'upgrade' || cmd.type === 'move') {
+    const t = cmd.type === 'place' ? g.towers.at(-1) : g.towers.find((q) => q.id === cmd.id);
+    g.events.push({ kind: 'place', x: t.x, y: t.y, color: TOWERS[t.char].color });
+  }
   return r.ok;
 }
 
@@ -57,9 +101,11 @@ function portrait(char, size) {
   const c = document.createElement('canvas');
   c.width = c.height = size * 2;
   c.style.width = c.style.height = `${size}px`;
-  drawHero(c.getContext('2d'), char, size * 0.9, size * 1.25, (size * 2) / 56);
+  // busto: cabeça e ombros preenchem o retrato
+  drawHero(c.getContext('2d'), char, size, size * 1.55, (size * 2) / 46);
   return c;
 }
+const badge = (r) => `<span class="rar" style="--r:${RARITY[r].color}" role="img" aria-label="${RARITY[r].name}">${RARITY[r].short}</span>`;
 
 function cancelModes() {
   view.placing = view.moving = view.ghost = null;
@@ -78,31 +124,37 @@ CHARS.forEach((char, i) => {
   b.className = 'card';
   b.id = `card-${char}`;
   b.style.setProperty('--c', def.color);
-  b.title = `${def.title} — ${def.classes.join(' / ')}\n${def.passive}`;
-  b.append(portrait(char, 46));
-  b.insertAdjacentHTML('beforeend', `<span class="n">${def.name.split(' ')[0]}</span><span class="k">${def.classes[0]}</span><span class="p">${def.cost} ouro</span><kbd>${i + 1}</kbd>`);
-  b.onclick = () => choose(char);
+  b.style.setProperty('--r', RARITY[def.rarity].color);
+  b.title = `${def.name}, ${RARITY[def.rarity].name} (tecla ${i + 1})\n${def.classes.join(' e ')}\n${def.passive}`;
+  b.append(portrait(char, 72));
+  b.insertAdjacentHTML('beforeend', `${badge(def.rarity)}<span class="n">${def.name.split(' ')[0]}</span><span class="p">${ICONS.gold}${def.cost}</span><span class="state"></span>`);
+  b.onclick = () => {
+    choose(char);
+    if (b.classList.contains('poor')) pulse(b, 'shake');
+  };
   $('squad').append(b);
+  $('lineup').append(portrait(char, 62));
 });
 
 function buildPanel(t) {
   const panel = $('panel');
   if (!t) {
-    panel.innerHTML = '<p class="hint">Escolha um personagem abaixo e toque no mapa. Toque em um personagem posicionado para melhorar, mudar o alvo ou vender.</p>';
+    panel.innerHTML = '<p class="hint">Escolha um herói e toque no mapa. Toque em um herói posicionado para melhorar, mudar o alvo ou vender.</p>';
     return;
   }
   const def = TOWERS[t.char];
   const cost = upgradeCost(t);
   const options = cost === null ? [] : t.level === 1 ? [[null, def.upgrades[0]]] : Object.entries(def.branches);
   panel.innerHTML = `
-    <header><span id="face"></span><div><h2 style="color:${def.color}">${def.name}</h2><small>${def.title} · ${def.classes.join(' / ')} · nível ${t.level}${t.branch ? ` (${def.branches[t.branch].name})` : ''}</small></div></header>
+    <header style="--r:${RARITY[def.rarity].color}"><span id="face"></span><div><h2>${def.name}</h2><small>${def.title}. Nível ${t.level}${t.branch ? `, ${def.branches[t.branch].name}` : ''}</small></div>${badge(def.rarity)}<button id="close" aria-label="Fechar">${ICONS.close}</button></header>
     <p class="hint">${def.passive}</p>
     <dl id="stats"></dl>
     <label>Alvo <select id="prio">${PRIORITIES.map((p) => `<option value="${p}">${PRIORITY_NAMES[p]}</option>`).join('')}</select></label>
-    <div id="ups">${options.map(([branch, u]) => `<button class="up" data-branch="${branch ?? ''}"><b>${u.name} <em>${cost}</em></b><span>${u.desc}</span></button>`).join('') || '<p class="hint">Nível máximo.</p>'}</div>
-    <p class="hint"><b>Suprema — ${def.ult.name}:</b> ${def.ult.desc}</p>
+    <div id="ups">${options.map(([branch, u]) => `<button class="up" data-branch="${branch ?? ''}"><b>${u.name} <em>${ICONS.gold}${cost}</em></b><span>${u.desc}</span></button>`).join('') || '<p class="hint">Nível máximo.</p>'}</div>
+    <p class="ultline">${ICONS[def.ult.kind]}<span><b>${def.ult.name}</b> ${def.ult.desc}</span></p>
     <div class="row"><button id="move">Reposicionar</button><button id="sell" class="danger">Vender (+${sellValue(t)})</button></div>`;
-  $('face').append(portrait(t.char, 40));
+  $('face').append(portrait(t.char, 52));
+  $('close').onclick = () => { view.selected = null; };
   $('prio').value = t.priority;
   $('prio').onchange = (e) => act({ type: 'priority', id: t.id, value: e.target.value });
   for (const b of panel.querySelectorAll('.up')) b.onclick = () => act({ type: 'upgrade', id: t.id, branch: b.dataset.branch || undefined });
@@ -114,7 +166,7 @@ function buildWaveInfo() {
   const next = WAVES[g.phase === 'build' ? g.wave : g.wave - 1];
   if (!next) return;
   const n = g.phase === 'build' ? g.wave + 1 : g.wave;
-  $('wavetitle').textContent = g.phase === 'build' ? `Próxima: onda ${n}` : `Onda ${n} em andamento`;
+  $('wavetitle').textContent = g.phase === 'build' ? `Próxima: onda ${n}` : `Onda ${n} em combate`;
   const totals = next.reduce((m, { enemy, count }) => m.set(enemy, (m.get(enemy) ?? 0) + count), new Map());
   $('wavelist').replaceChildren(...[...totals].map(([type, count]) => {
     const li = document.createElement('li');
@@ -124,20 +176,25 @@ function buildWaveInfo() {
     li.append(c, `${ENEMIES[type].name} ×${count}`);
     return li;
   }));
-  $('wavehint').textContent = WAVE_HINTS[n] ?? '';
 }
 
 function buildUlts() {
   $('ults').replaceChildren(...g.towers.map((t) => {
+    const def = TOWERS[t.char];
     const b = document.createElement('button');
     b.className = 'ult';
     b.dataset.id = t.id;
-    b.style.setProperty('--c', TOWERS[t.char].color);
-    b.title = `${TOWERS[t.char].ult.name}: ${TOWERS[t.char].ult.desc}`;
-    b.setAttribute('aria-label', `Suprema de ${TOWERS[t.char].name}: ${TOWERS[t.char].ult.name}`);
-    b.append(portrait(t.char, 30));
-    b.insertAdjacentHTML('beforeend', `<span>${TOWERS[t.char].ult.name}</span>`);
-    b.onclick = () => act({ type: 'ult', id: t.id });
+    b.style.setProperty('--c', def.color);
+    b.title = `${def.ult.name} (${def.name.split(' ')[0]}): ${def.ult.desc}`;
+    const key = ULT_KEYS[g.towers.indexOf(t)] ?? '';
+    b.innerHTML = `<span class="sigil"><span>${ICONS[def.ult.kind]}</span></span><kbd>${key.toUpperCase()}</kbd><span class="cd"></span>`;
+    b.onclick = () => {
+      if (act({ type: 'ult', id: t.id })) {
+        pulse(b, 'fired');
+        pulse($('flash'), 'flash');
+        $('flash').style.setProperty('--flash', def.color);
+      }
+    };
     return b;
   }));
 }
@@ -158,23 +215,42 @@ function hud() {
   $('core').textContent = `${g.core}/${CONFIG.core}`;
   $('gold').textContent = g.gold;
   $('wave').textContent = `${g.wave}/${WAVES.length}`;
+  $('corebar').style.width = `${(g.core / CONFIG.core) * 100}%`;
+  if (g.core < shown.core) pulse($('core').parentElement, 'hurt');
+  if (g.gold > shown.gold + 60) reward(`+${g.gold - shown.gold}`);
+  if (g.gold !== shown.gold) pulse($('gold'), 'bump');
+  Object.assign(shown, { core: g.core, gold: g.gold });
   for (const char of CHARS) {
     const card = $(`card-${char}`);
-    const full = g.towers.filter((t) => t.char === char).length >= CONFIG.maxCopies;
-    card.classList.toggle('poor', full || g.gold < TOWERS[char].cost);
+    const copies = g.towers.filter((t) => t.char === char).length;
+    const full = copies >= CONFIG.maxCopies;
+    const missing = TOWERS[char].cost - g.gold;
+    const state = full ? 'No limite' : missing > 0 ? `Faltam ${missing}` : copies ? `${copies} de ${CONFIG.maxCopies}` : '';
+    const label = card.querySelector('.state');
+    if (label.textContent !== state) label.textContent = state;
+    card.classList.toggle('poor', full || missing > 0);
     card.classList.toggle('active', view.placing === char);
     card.setAttribute('aria-pressed', view.placing === char);
   }
   $('start').disabled = g.phase !== 'build';
-  $('start').textContent = g.phase === 'build' ? `Iniciar onda ${g.wave + 1}` : 'Onda em andamento';
-  $('pause').textContent = paused ? 'Continuar' : 'Pausar';
-  $('speed').textContent = `${speed}x`;
+  const startLabel = g.phase === 'build' ? `Iniciar onda ${g.wave + 1}` : 'Em combate';
+  if ($('start').textContent !== startLabel) $('start').textContent = startLabel;
+  $('tip').textContent = g.towers.length ? WAVE_HINTS[g.phase === 'build' ? g.wave + 1 : g.wave] ?? '' : 'Posicione seus heróis no mapa.';
+  if (shown.paused !== paused) {
+    shown.paused = paused;
+    $('pause').innerHTML = paused ? ICONS.play : ICONS.pause;
+    $('pause').setAttribute('aria-label', paused ? 'Continuar' : 'Pausar');
+    $('pause').setAttribute('aria-pressed', paused);
+    $('paused').hidden = !paused;
+  }
+  if ($('speedv').textContent !== `${speed}×`) $('speedv').textContent = `${speed}×`;
 
   const wk = `${g.wave}:${g.phase}`;
   if (wk !== waveKey) { waveKey = wk; buildWaveInfo(); }
 
   const t = g.towers.find((q) => q.id === view.selected);
   if (!t) view.selected = null;
+  document.body.classList.toggle('inspecting', Boolean(t));
   const pk = t ? `${t.id}:${t.level}` : 'none';
   if (pk !== panelKey) { panelKey = pk; buildPanel(t); }
   if (t) {
@@ -191,14 +267,23 @@ function hud() {
   for (const b of $('ults').children) {
     const tower = g.towers.find((q) => q.id === Number(b.dataset.id));
     if (!tower) continue;
+    const def = TOWERS[tower.char];
+    const ready = tower.charge >= 1;
+    const left = Math.ceil((1 - tower.charge) * def.ult.cooldown * (1 - computeStats(g, tower).cdr));
     b.style.setProperty('--fill', `${tower.charge * 100}%`);
-    b.disabled = g.phase !== 'wave' || tower.charge < 1 || tower.stun > 0;
+    b.classList.toggle('ready', ready);
+    b.disabled = g.phase !== 'wave' || !ready || tower.stun > 0;
+    const cd = tower.stun > 0 ? 'atordoado' : ready ? 'pronta' : `${left}s`;
+    if (b.lastChild.textContent !== cd) {
+      b.lastChild.textContent = cd;
+      b.setAttribute('aria-label', `${def.ult.name} de ${def.name}: ${cd}`);
+    }
   }
 }
 
 function toMap(e) {
-  const r = canvas.getBoundingClientRect();
-  return { x: ((e.clientX - r.left) / r.width) * canvas.width, y: ((e.clientY - r.top) / r.height) * canvas.height };
+  const { s, ox, oy, dpr } = view.cam;
+  return { x: (e.clientX * dpr - ox) / s, y: (e.clientY * dpr - oy) / s };
 }
 function ghostAt({ x, y }) {
   const moving = g.towers.find((t) => t.id === view.moving);
@@ -222,8 +307,10 @@ canvas.addEventListener('pointerdown', (e) => {
       ? act({ type: 'move', id: view.moving, x: at.x, y: at.y })
       : act({ type: 'place', char: view.placing, x: at.x, y: at.y });
     if (ok) {
-      view.selected = view.moving ?? g.towers.at(-1).id;
+      // não abre o painel sozinho: ele cobriria o botão de iniciar a onda
+      view.selected = null;
       cancelModes();
+      toast('Pronto. Toque no herói para melhorar ou mudar o alvo.');
     }
     return;
   }
@@ -233,13 +320,15 @@ canvas.addEventListener('pointerdown', (e) => {
 
 $('start').onclick = () => act({ type: 'startWave' });
 $('pause').onclick = () => { paused = !paused; };
-$('speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; };
+$('speed').onclick = () => { speed = (speed % 3) + 1; };
 $('numbers').onchange = (e) => { view.showNumbers = e.target.checked; };
-$('play').onclick = () => { started = true; $('menu').hidden = true; };
+$('play').onclick = () => { started = true; $('menu').hidden = true; fit(); };
 $('again').onclick = () => {
   g = createGame();
   view = { ...view, selected: null, placing: null, moving: null, ghost: null };
   panelKey = ultKey = waveKey = '';
+  delete shown.core;
+  delete shown.gold;
   ended = false;
   paused = false;
   resetEffects();
@@ -249,6 +338,7 @@ addEventListener('keydown', (e) => {
   if (!started || e.repeat || e.target.tagName === 'SELECT') return;
   const n = Number(e.key);
   if (n >= 1 && n <= CHARS.length) choose(CHARS[n - 1]);
+  else if (ULT_KEYS.includes(e.key.toLowerCase())) $('ults').children[ULT_KEYS.indexOf(e.key.toLowerCase())]?.click();
   else if (e.key === 'Escape') { cancelModes(); view.selected = null; }
   else if (e.code === 'Space') {
     e.preventDefault();
@@ -271,8 +361,8 @@ function frame(now) {
     }
   }
   if (g.phase === 'build' && $('auto').checked && started && !paused && g.wave > 0) command(g, { type: 'startWave' });
-  draw(ctx, g, view, paused ? 0 : dt, g.time);
   hud();
+  draw(ctx, g, view, paused ? 0 : dt, g.time);
   if (!ended && (g.phase === 'won' || g.phase === 'lost')) {
     ended = true;
     showResult();
@@ -285,6 +375,7 @@ window.claude?.hot?.snapshot(() => ({ g, started }));
 const boot = (data) => {
   if (data?.g?.towers) { g = data.g; started = data.started; $('menu').hidden = started; }
   showBest();
+  fit();
   requestAnimationFrame(frame);
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
