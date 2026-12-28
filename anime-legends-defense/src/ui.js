@@ -2,8 +2,8 @@
 import { createGame, command, step, canPlace, upgradeCost, sellValue } from './sim.js';
 import { computeStats } from './combat.js';
 import { TOWERS, ENEMIES, WAVES, WAVE_HINTS, CONFIG, PRIORITIES, MAP } from './data.js';
-import { draw, drawEnemy, resetEffects, RARITY } from './render.js';
-import { ICONS } from './icons.js';
+import { draw, drawHero, drawEnemy, resetEffects, RARITY } from './render.js';
+import { ICONS, ROLES } from './icons.js';
 import { faceUrl } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +32,7 @@ function fit() {
   const s = Math.min((w - right) / MAP.width, (h - top - bottom) / MAP.height);
   const oy = portrait ? top + 6 : top + (h - top - bottom - MAP.height * s) / 2;
   view.cam = { w: canvas.width, h: canvas.height, s: s * dpr, ox: ((w - right - MAP.width * s) / 2) * dpr, oy: oy * dpr, dpr };
+  document.body.style.setProperty('--tray', `${$('squad').offsetHeight + 14}px`);
   document.body.style.setProperty('--map-bottom', `${oy + MAP.height * s}px`);
 }
 addEventListener('resize', fit);
@@ -108,6 +109,70 @@ function portrait(char) {
 }
 const badge = (r) => `<span class="rar" style="--r:${RARITY[r].color}" role="img" aria-label="${RARITY[r].name}">${RARITY[r].short}</span>`;
 
+const roleMark = (char) => {
+  const role = ROLES[TOWERS[char].classes[0]];
+  return `<span class="role" style="--k:${role.color}">${role.icon}</span>`;
+};
+
+const pct = (v) => `${Math.round(v * 100)}%`;
+// O que o herói faz, lido dos atributos atuais: melhorias aparecem aqui sem texto extra.
+function traits(s) {
+  return [
+    s.mark && ['mark', `Marca: alvo recebe +${pct(CONFIG.markBonus)} de dano`],
+    s.shred && ['stun', `Corrói ${pct(s.shred)} da armadura`],
+    s.vsMarked && ['hunt', `+${pct(s.vsMarked)} de dano em marcados`],
+    s.bossDamage && ['boss', `+${pct(s.bossDamage)} de dano em chefes`],
+    s.execute && ['hunt', `Elimina marcados abaixo de ${pct(s.execute)} de vida`],
+    s.spread && ['jump', `Em marcados, salta aos próximos (${pct(s.echo)} do dano)`],
+    s.splash && ['splash', 'Explosão em área'],
+    s.burn && ['burn', 'Queima e bloqueia a cura'],
+    s.slow && ['slow', `Reduz ${pct(s.slow)} da velocidade`],
+    s.freezeEvery && ['blizzard', `Congela a cada ${s.freezeEvery} golpes`],
+    s.stunOnHit && ['stun', 'Atordoa ao acertar'],
+    s.auraRate && ['aura', `Aliados próximos atacam ${pct(s.auraRate)} mais rápido`],
+    s.targets && ['multi', `Atinge ${s.targets} alvos por vez`],
+    s.detectAura ? ['eye', 'Revela invisíveis para todos'] : s.detect && ['eye', 'Enxerga invisíveis'],
+    s.air ? ['air', 'Acerta voadores'] : ['noair', 'Não acerta voadores', true],
+  ].filter(Boolean);
+}
+const traitList = (s) => traits(s).map(([icon, text, bad]) => `<li${bad ? ' class="bad"' : ''}>${ICONS[icon]}${text}</li>`).join('');
+const BARS = [['Dano', 'damage', 100, (v) => Math.round(v)], ['Cadência', 'rate', 3, (v) => `${v.toFixed(2)}/s`], ['Alcance', 'range', 240, (v) => Math.round(v)]];
+const bars = (s) => BARS.map(([name, k, max, show]) => `<dt>${name}</dt><dd><i style="width:${Math.min(100, (s[k] / max) * 100)}%"></i></dd><dd>${show(s[k])}</dd>`).join('');
+const head = (char, sub) => {
+  const def = TOWERS[char];
+  const role = ROLES[def.classes[0]];
+  return `<header style="--r:${RARITY[def.rarity].color}"><span id="face"></span><div><h2>${def.name}</h2><small>${sub}</small></div>${badge(def.rarity)}<button id="close" aria-label="Fechar">${ICONS.close}</button></header>
+    <p class="does" style="--k:${role.color}">${roleMark(char)}<span><b>${role.label}</b>${role.does}</span></p>`;
+};
+const ultLine = (def) => `<p class="ultline" style="--c:${def.color}"><span class="sigil"><span>${ICONS[def.ult.kind]}</span></span><span><b>${def.ult.name}</b>${def.ult.desc}</span></p>`;
+
+// Ficha do herói escolhido na bandeja, antes de posicionar.
+function buildPreview(char) {
+  const def = TOWERS[char];
+  $('panel').innerHTML = `${head(char, def.title)}
+    <canvas id="demo" style="--c:${def.color}" aria-hidden="true"></canvas>
+    <ul class="traits">${traitList(def.stats)}</ul>
+    <dl class="bars" style="--c:${def.color}">${bars(def.stats)}</dl>
+    ${ultLine(def)}
+    <p id="buy"></p>`;
+  $('face').append(portrait(char));
+  $('close').onclick = cancelModes;
+}
+// Demonstração em laço: parado, ataque, suprema.
+function playDemo(char, now) {
+  const demo = $('demo');
+  if (!demo?.clientWidth) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const [w, h] = [demo.clientWidth, demo.clientHeight];
+  if (demo.width !== Math.round(w * dpr)) { demo.width = Math.round(w * dpr); demo.height = Math.round(h * dpr); }
+  const t = calm.matches ? 0 : (now / 1000) % 4;
+  const frame = t < 1 ? 'idle' : t < 1.45 ? 'attack' : t < 2 ? 'idle' : t < 2.45 ? 'attack' : t < 2.8 ? 'idle' : 'ult';
+  const c = demo.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+  drawHero(c, char, w / 2, h - 16, { frame, now: now / 1000 });
+}
+
 function cancelModes() {
   view.placing = view.moving = view.ghost = null;
 }
@@ -116,7 +181,6 @@ function choose(char) {
   cancelModes();
   view.placing = char;
   view.selected = null;
-  toast(`${TOWERS[char].name}: ${TOWERS[char].passive}`);
 }
 
 CHARS.forEach((char, i) => {
@@ -126,33 +190,34 @@ CHARS.forEach((char, i) => {
   b.id = `card-${char}`;
   b.style.setProperty('--c', def.color);
   b.style.setProperty('--r', RARITY[def.rarity].color);
-  b.title = `${def.name}, ${RARITY[def.rarity].name} (tecla ${i + 1})\n${def.classes.join(' e ')}\n${def.passive}`;
+  const role = ROLES[def.classes[0]];
+  b.title = `${def.name}: ${role.does} (tecla ${i + 1})`;
   b.append(portrait(char));
-  b.insertAdjacentHTML('beforeend', `${badge(def.rarity)}<span class="n">${def.name}</span><span class="p">${ICONS.gold}${def.cost}</span><span class="state"></span>`);
+  b.insertAdjacentHTML('beforeend', `${roleMark(char)}${badge(def.rarity)}<span class="n">${def.name}<small>${role.label}</small></span><span class="pips">${'<i></i>'.repeat(CONFIG.maxCopies)}</span><span class="p"><i></i>${ICONS.gold}<b>${def.cost}</b></span><span class="state sr"></span>`);
   b.onclick = () => {
     choose(char);
     if (b.classList.contains('poor')) pulse(b, 'shake');
   };
   $('squad').append(b);
-  $('lineup').append(portrait(char));
+  const li = document.createElement('li');
+  li.append(portrait(char));
+  li.insertAdjacentHTML('beforeend', `${roleMark(char)}<b>${def.name}</b><small style="color:${role.color}">${role.label}</small>`);
+  $('lineup').append(li);
 });
 
 function buildPanel(t) {
   const panel = $('panel');
-  if (!t) {
-    panel.innerHTML = '<p class="hint">Escolha um herói e toque no mapa. Toque em um herói posicionado para melhorar, mudar o alvo ou vender.</p>';
-    return;
-  }
   const def = TOWERS[t.char];
   const cost = upgradeCost(t);
   const options = cost === null ? [] : t.level === 1 ? [[null, def.upgrades[0]]] : Object.entries(def.branches);
   panel.innerHTML = `
-    <header style="--r:${RARITY[def.rarity].color}"><span id="face"></span><div><h2>${def.name}</h2><small>${def.title}. Nível ${t.level}${t.branch ? `, ${def.branches[t.branch].name}` : ''}</small></div>${badge(def.rarity)}<button id="close" aria-label="Fechar">${ICONS.close}</button></header>
-    <p class="hint">${def.passive}</p>
-    <dl id="stats"></dl>
+    ${head(t.char, `Nível ${t.level}${t.branch ? `, ${def.branches[t.branch].name}` : ''}`)}
+    <ul class="traits" id="traits"></ul>
+    <dl class="bars" id="stats" style="--c:${def.color}"></dl>
+    <p class="hint" id="total"></p>
     <label>Alvo <select id="prio">${PRIORITIES.map((p) => `<option value="${p}">${PRIORITY_NAMES[p]}</option>`).join('')}</select></label>
     <div id="ups">${options.map(([branch, u]) => `<button class="up" data-branch="${branch ?? ''}"><b>${u.name} <em>${ICONS.gold}${cost}</em></b><span>${u.desc}</span></button>`).join('') || '<p class="hint">Nível máximo.</p>'}</div>
-    <p class="ultline">${ICONS[def.ult.kind]}<span><b>${def.ult.name}</b> ${def.ult.desc}</span></p>
+    ${ultLine(def)}
     <div class="row"><button id="move">Reposicionar</button><button id="sell" class="danger">Vender (+${sellValue(t)})</button></div>`;
   $('face').append(portrait(t.char));
   $('close').onclick = () => { view.selected = null; };
@@ -232,6 +297,8 @@ function hud() {
     card.classList.toggle('poor', full || missing > 0);
     card.classList.toggle('active', view.placing === char);
     card.setAttribute('aria-pressed', view.placing === char);
+    card.style.setProperty('--have', full ? 0 : Math.min(1, g.gold / TOWERS[char].cost));
+    [...card.querySelectorAll('.pips i')].forEach((pip, n) => pip.classList.toggle('on', n < copies));
   }
   $('start').disabled = g.phase !== 'build';
   const startLabel = g.phase === 'build' ? `Iniciar onda ${g.wave + 1}` : 'Em combate';
@@ -251,13 +318,28 @@ function hud() {
 
   const t = g.towers.find((q) => q.id === view.selected);
   if (!t) view.selected = null;
-  document.body.classList.toggle('inspecting', Boolean(t));
-  const pk = t ? `${t.id}:${t.level}` : 'none';
-  if (pk !== panelKey) { panelKey = pk; buildPanel(t); }
+  const preview = t ? null : view.placing;
+  document.body.classList.toggle('inspecting', Boolean(t || preview));
+  document.body.classList.toggle('choosing', Boolean(preview));
+  const pk = t ? `${t.id}:${t.level}` : preview ?? 'none';
+  if (pk !== panelKey) {
+    panelKey = pk;
+    $('panel').scrollTop = 0;
+    if (t) buildPanel(t);
+    else if (preview) buildPreview(preview);
+  }
+  if (preview) {
+    const missing = TOWERS[preview].cost - g.gold;
+    const full = g.towers.filter((q) => q.char === preview).length >= CONFIG.maxCopies;
+    const text = full ? `Limite de ${CONFIG.maxCopies} em campo` : missing > 0 ? `Faltam ${missing} de ouro` : 'Toque no mapa para posicionar';
+    if ($('buy').textContent !== text) $('buy').textContent = text;
+    $('buy').classList.toggle('no', full || missing > 0);
+  }
   if (t) {
     const s = computeStats(g, t);
-    const html = `<dt>Dano</dt><dd>${Math.round(s.damage)}</dd><dt>Ataques/s</dt><dd>${s.rate.toFixed(2)}</dd><dt>Alcance</dt><dd>${Math.round(s.range)}</dd><dt>Crítico</dt><dd>${Math.round(s.critChance * 100)}%</dd><dt>Total causado</dt><dd>${Math.round(t.damageDone)}</dd>`;
-    if ($('stats').innerHTML !== html) $('stats').innerHTML = html;
+    for (const [id, html] of [['stats', bars(s)], ['traits', traitList(s)], ['total', `Crítico ${pct(s.critChance)}. Dano causado: ${Math.round(t.damageDone)}`]]) {
+      if (shown[id] !== html || !$(id).firstChild) { shown[id] = html; $(id).innerHTML = html; }
+    }
     const cost = upgradeCost(t);
     for (const b of $('panel').querySelectorAll('.up')) b.disabled = g.gold < cost;
     $('move').disabled = g.phase !== 'build';
@@ -363,6 +445,7 @@ function frame(now) {
   }
   if (g.phase === 'build' && $('auto').checked && started && !paused && g.wave > 0) command(g, { type: 'startWave' });
   hud();
+  if (view.placing) playDemo(view.placing, now);
   draw(ctx, g, view, paused ? 0 : dt, g.time);
   if (!ended && (g.phase === 'won' || g.phase === 'lost')) {
     ended = true;
