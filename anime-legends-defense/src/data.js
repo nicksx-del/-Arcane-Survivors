@@ -37,6 +37,8 @@ const BOSS = {
   fury: { at: 0.33, speed: 1.5, every: 7, summons: ['espectro', 'espectro', 'alado', 'alado'] },
 };
 
+const MINI = { category: 'mini', mini: true, speed: 30, armor: 30, mres: 30, gold: 90, leak: 15, color: '#ff8fb8', size: 23, immune: ['stun', 'freeze'], slowResist: 0.5 };
+
 // weak: multiplicador por elemento (>1 fraqueza, <1 resistência)
 export const ENEMIES = {
   rastejante: { name: 'Ninja', category: 'basic', hp: 60, speed: 55, armor: 0, mres: 0, gold: 6, leak: 1, color: '#7bd17b', size: 13 },
@@ -50,6 +52,12 @@ export const ENEMIES = {
   fragmento: { name: 'Fragmento', category: 'child', hp: 45, speed: 80, armor: 0, mres: 0, gold: 2, leak: 1, color: '#9df0cd', size: 9 },
   invocador: { name: 'Invocador', category: 'summoner', hp: 320, speed: 34, armor: 20, mres: 40, gold: 22, leak: 5, color: '#c58cff', size: 17, summon: { enemy: 'rastejante', every: 3 }, tip: 'Invocadores criam lacaios. Foque neles (alvo "Mais forte") ou silencie.' },
   elite: { name: 'Colosso', category: 'elite', hp: 800, speed: 38, armor: 80, mres: 60, gold: 40, leak: 10, color: '#ffb347', size: 21, immune: ['stun', 'freeze'], slowResist: 0.5, tip: 'Colossos são imunes a congelamento e atordoamento.' },
+  matriarca: { ...MINI, name: 'Matriarca Aranha', hp: 1500, summon: { enemy: 'fragmento', every: 2.5 }, tip: 'MINICHEFE: a Matriarca solta crias enquanto anda. Dano em área ajuda.' },
+  escudeiro: { ...MINI, name: 'Escudeiro do Eclipse', hp: 1500, armor: 90, shield: { hits: 25, every: 9, damageTaken: 0.15 }, tip: 'MINICHEFE: o escudo do Escudeiro volta a cada 9s e cai com muitos golpes rápidos.' },
+  cavaleiro: { ...MINI, name: 'Cavaleiro Rubro', hp: 2000, armor: 70, mres: 30, roar: { every: 7, cast: 1.5, radius: 110, stun: 2 }, tip: 'MINICHEFE: o grito do Cavaleiro atordoa quem está perto. Ataque de longe.' },
+  observador: { ...MINI, name: 'Observador', hp: 1400, mres: 40, speed: 34, regen: 30, invisible: true, tip: 'MINICHEFE: o Observador é invisível e se cura. Precisa de detecção ou marca.' },
+  dragonete: { ...MINI, name: 'Dragonete', hp: 600, speed: 38, flying: true, weak: { light: 1.4 }, tip: 'MINICHEFE: o Dragonete voa. Leve quem acerta o ar.' },
+  sentinela: { ...MINI, name: 'Sentinela do Vazio', hp: 2200, mres: 80, split: { into: 'fragmento', count: 8 }, tip: 'MINICHEFE: a Sentinela se parte em oito ao cair.' },
   devorador: BOSS,
   glacial: { ...BOSS, name: 'Chama Glacial', color: '#6fc8ff', armor: 90, weak: { fire: 1.3, ice: 0.5 }, fury: { ...BOSS.fury, summons: ['couracado', 'alado', 'alado'] } },
   fornalha: { ...BOSS, name: 'Senhor da Fornalha', color: '#ff6a2b', speed: 24, weak: { water: 1.3, ice: 1.2, fire: 0.5 }, fury: { ...BOSS.fury, summons: ['volatil', 'corredor', 'corredor'] } },

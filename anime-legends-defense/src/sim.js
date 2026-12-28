@@ -2,7 +2,7 @@
 import { CONFIG, TOWERS, ENEMIES, STAGES, MAP, PATHS, PRIORITIES } from './data.js';
 import {
   ROUTES, pointAt, dist2d, routeOf, computeStats, auras, targetable, targetsInRange,
-  applyStatus, dealDamage, emit, shove, builtStats,
+  applyStatus, dealDamage, emit, shove, builtStats, ruleOf, blizzard,
 } from './combat.js';
 
 export const stageOf = (g) => STAGES.find((s) => s.id === g.stage);
@@ -62,6 +62,10 @@ export function spawnEnemy(g, type, { dist = 0, summoned = false } = {}) {
     dead: false, revealed: false, summoned, timer: 0, shield: 0,
   };
   if (def.boss) Object.assign(e, { bossPhase: 1, casting: 0 });
+  if (def.mini) {
+    Object.assign(e, { casting: 0, clock: 0 });
+    emit(g, { kind: 'text', x: MAP.width / 2, y: 70, text: `Minichefe: ${def.name}` });
+  }
   g.enemies.push(e);
   return e;
 }
@@ -359,6 +363,11 @@ function projectileStep(g, p, dt) {
   return true;
 }
 
+function roar(g, e, def) {
+  for (const t of g.towers) if (dist2d(t, e) <= def.roar.radius) stunTower(g, t, def.roar.stun);
+  emit(g, { kind: 'roar', x: e.x, y: e.y, radius: def.roar.radius });
+}
+
 function bossStep(g, e, def, dt) {
   const ratio = e.hp / e.maxHp;
   const phase = ratio <= def.fury.at ? 3 : ratio <= def.shield.at ? 2 : 1;
@@ -369,10 +378,7 @@ function bossStep(g, e, def, dt) {
   if (phase === 1) {
     if (e.casting > 0) {
       e.casting -= dt;
-      if (e.casting <= 0) {
-        for (const t of g.towers) if (dist2d(t, e) <= def.roar.radius) stunTower(g, t, def.roar.stun);
-        emit(g, { kind: 'roar', x: e.x, y: e.y, radius: def.roar.radius });
-      }
+      if (e.casting <= 0) roar(g, e, def);
     } else if ((e.timer += dt) >= def.roar.every) {
       e.timer = 0;
       e.casting = def.roar.cast;
@@ -395,9 +401,34 @@ function bossStep(g, e, def, dt) {
   }
 }
 
+// Minichefe: no máximo um truque com relógio próprio (grito ou escudo)
+function miniStep(g, e, def, dt) {
+  if (e.casting > 0) {
+    if ((e.casting -= dt) <= 0) roar(g, e, def);
+  } else if (def.roar && (e.clock += dt) >= def.roar.every) {
+    e.clock = 0;
+    e.casting = def.roar.cast;
+  } else if (def.shield && (e.clock += dt) >= def.shield.every) {
+    e.clock = 0;
+    e.shield = def.shield.hits;
+  }
+}
+
+// Erupção: avisa `warn` segundos antes e atordoa quem ficou na área.
+function ruleStep(g, dt) {
+  const r = ruleOf(g);
+  if (r.id === 'nevasca' && blizzard(g) && !blizzard({ ...g, waveTime: g.waveTime - dt })) emit(g, { kind: 'text', x: MAP.width / 2, y: 100, text: 'Nevasca!' });
+  if (!r.vents || Math.floor(g.waveTime / r.every) === Math.floor((g.waveTime - dt) / r.every)) return;
+  for (const [x, y] of r.vents) {
+    emit(g, { kind: 'boom', x, y, radius: r.radius, element: 'fire', color: '#ff6a1f' });
+    for (const t of g.towers) if (Math.hypot(t.x - x, t.y - y) <= r.radius) stunTower(g, t, r.stun);
+  }
+}
+
 function enemyStep(g, e, dt) {
   const def = ENEMIES[e.type];
   if (def.boss) bossStep(g, e, def, dt);
+  if (def.mini) miniStep(g, e, def, dt);
   const stopped = e.status.freeze > 0 || e.status.stun > 0 || e.casting > 0;
   if (e.status.burn > 0) dealDamage(g, e, e.power.burn * dt, { element: 'fire', raw: true });
   else if (def.regen && !stopped && !(e.status.silence > 0)) e.hp = Math.min(e.maxHp, e.hp + def.regen * dt);
@@ -410,7 +441,8 @@ function enemyStep(g, e, dt) {
   if (!stopped) {
     const slow = e.status.slow > 0 ? e.power.slow : 0;
     const fury = def.boss && e.bossPhase === 3 ? def.fury.speed : 1;
-    e.dist += def.speed * fury * (1 - slow) * dt;
+    const wind = def.flying ? ruleOf(g).flying ?? 1 : 1;
+    e.dist += def.speed * fury * wind * (1 - slow) * dt;
   }
   for (const k of Object.keys(e.status)) if ((e.status[k] -= dt) <= 0) delete e.status[k];
   [e.x, e.y] = pointAt(routeOf(g, e), e.dist);
@@ -450,6 +482,7 @@ export function step(g, dt) {
   const ranges = detectors.map((t) => computeStats(g, t).range);
   for (const e of g.enemies) e.revealed = detectors.some((t, i) => dist2d(t, e) <= ranges[i]);
 
+  if (g.phase === 'wave') ruleStep(g, dt);
   for (const e of [...g.enemies]) if (!e.dead) enemyStep(g, e, dt);
   for (const t of g.towers) towerStep(g, t, dt);
   g.projectiles = g.projectiles.filter((p) => projectileStep(g, p, dt));

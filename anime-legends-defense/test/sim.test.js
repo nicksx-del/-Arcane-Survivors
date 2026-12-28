@@ -27,7 +27,7 @@ function fighting(g) {
 }
 
 test('conteúdo: 10 categorias de inimigo no Reino Verde, chefe na última onda de toda fase', () => {
-  const categories = new Set(Object.values(ENEMIES).map((e) => e.category).filter((c) => c !== 'boss' && c !== 'child'));
+  const categories = new Set(Object.values(ENEMIES).map((e) => e.category).filter((c) => !['boss', 'child', 'mini'].includes(c)));
   assert.equal(categories.size, 10);
   for (const s of STAGES) assert.ok(s.waves.at(-1).some((grp) => ENEMIES[grp.enemy].boss), s.id);
   const used = new Set(STAGES.flatMap((s) => s.waves.flat()).map((grp) => grp.enemy));

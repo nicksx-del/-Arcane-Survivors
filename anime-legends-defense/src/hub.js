@@ -72,7 +72,7 @@ function stagesScreen() {
     const b = el(`<button class="stage" id="stage-${stage.id}" ${open ? '' : 'disabled'} aria-pressed="${stage.id === stageId}">
       <span class="body"><b>${i + 1}. ${stage.name}</b>
       <span class="st">${[0, 1, 2].map((n) => `<i class="${n < stars ? 'on' : ''}">★</i>`).join('')}</span>
-      <small>${open ? `${stage.waves.length} ondas. Chefe: ${boss}${!stars && waves ? `. Seu melhor: onda ${waves}` : ''}` : `Vença ${STAGES[i - 1].name} para abrir`}</small></span>
+      <small>${open ? `${stage.waves.length} ondas. Chefe: ${boss}. ${stage.rule.name}${!stars && waves ? `. Seu melhor: onda ${waves}` : ''}` : `Vença ${STAGES[i - 1].name} para abrir`}</small></span>
       <span class="prize ${stars ? 'got' : ''}"><small>${stars ? 'Obtida' : 'Libera'}</small></span></button>`);
     b.prepend(thumb(stage));
     b.querySelector('.prize').prepend(portrait(stage.reward));

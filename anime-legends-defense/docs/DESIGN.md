@@ -87,3 +87,4 @@ Equipamentos e passivas usam o mesmo `Effect`, para mudar comportamento e não s
 - Marca: +10% de dano recebido, revela invisíveis; Kaito soma +60%; Haru propaga.
 - Auras não acumulam. Até 2 cópias por personagem. Lacaios invocados não dão ouro.
 - Voadores seguem a rota tracejada; Kaito e Ryuji não os alcançam.
+- Cada fase tem uma regra (santuários, nevasca, erupções, névoa, ventania, fenda) e um minichefe na metade, com um único truque (invoca, escudo, grito, invisível, voa ou se divide).

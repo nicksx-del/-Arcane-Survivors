@@ -4,6 +4,7 @@ const w = (enemy, count, gap, delay = 0) => ({ enemy, count, gap, delay });
 export const STAGES = [
   {
     id: 'verde', name: 'Reino Verde', reward: 'dimensao', hp: 1, bossHp: 1, gold: 700,
+    rule: { id: 'santuario', name: 'Santuários', tip: 'Heróis sobre os círculos dourados ganham +15% de dano e +10% de alcance.', spots: [[320, 250], [620, 260], [820, 260]], radius: 46, damage: 1.15, range: 1.1 },
     path: [[-30, 100], [220, 100], [220, 410], [480, 410], [480, 140], [730, 140], [730, 420], [900, 420]],
     waves: [
       [w('rastejante', 8, 0.9)],
@@ -13,7 +14,7 @@ export const STAGES = [
       [w('alado', 9, 0.9), w('rastejante', 10, 0.7)],
       [w('volatil', 7, 1.3), w('corredor', 10, 0.5, 4)],
       [w('regenerador', 7, 1.4), w('couracado', 4, 2, 4)],
-      [w('espectro', 9, 1), w('rastejante', 12, 0.5)],
+      [w('matriarca', 1, 1), w('espectro', 9, 1, 3), w('rastejante', 12, 0.5)],
       [w('cisao', 8, 1.2), w('alado', 10, 0.8, 4)],
       [w('invocador', 3, 4), w('couracado', 6, 1.6, 2)],
       [w('elite', 2, 6), w('corredor', 18, 0.4, 3)],
@@ -25,6 +26,7 @@ export const STAGES = [
   },
   {
     id: 'gelo', name: 'Picos Gélidos', reward: 'gelo', hp: 1, bossHp: 1, gold: 800,
+    rule: { id: 'nevasca', name: 'Nevasca', tip: 'A cada 20s, 7s de nevasca: heróis atacam 35% mais devagar. Heróis de fogo aquecem quem está no alcance deles.', every: 20, length: 7, rate: 0.65 },
     path: [[-30, 440], [170, 440], [170, 120], [400, 120], [400, 420], [620, 420], [620, 120], [850, 120], [850, 350]],
     waves: [
       [w('rastejante', 10, 0.8)],
@@ -32,7 +34,7 @@ export const STAGES = [
       [w('alado', 10, 0.8), w('rastejante', 8, 0.7, 3)],
       [w('couracado', 6, 1.6), w('corredor', 10, 0.5, 3)],
       [w('regenerador', 6, 1.4), w('alado', 8, 0.8, 4)],
-      [w('couracado', 8, 1.2), w('espectro', 6, 1, 4)],
+      [w('escudeiro', 1, 1), w('couracado', 8, 1.2, 3), w('espectro', 6, 1, 4)],
       [w('volatil', 9, 1.1), w('alado', 10, 0.7, 4)],
       [w('invocador', 3, 4), w('regenerador', 6, 1.4, 3)],
       [w('elite', 2, 6), w('couracado', 8, 1.2, 3)],
@@ -43,6 +45,7 @@ export const STAGES = [
   },
   {
     id: 'forja', name: 'Forja Vulcânica', reward: 'chamas', hp: 1, bossHp: 0.45, gold: 900,
+    rule: { id: 'erupcao', name: 'Erupções', tip: 'As crateras explodem a cada 18s e atordoam quem estiver na área. O aviso vem 3s antes.', vents: [[250, 145], [750, 270]], radius: 75, every: 18, warn: 3, stun: 3.5 },
     path: [[-30, 80], [860, 80], [860, 460], [130, 460], [130, 210], [640, 210], [640, 335], [330, 335]],
     waves: [
       [w('corredor', 12, 0.6)],
@@ -50,7 +53,7 @@ export const STAGES = [
       [w('rastejante', 20, 0.4), w('couracado', 3, 2, 4)],
       [w('volatil', 9, 1), w('corredor', 14, 0.4, 3)],
       [w('regenerador', 8, 1.2), w('volatil', 6, 1.2, 4)],
-      [w('cisao', 8, 1.1), w('corredor', 16, 0.4, 4)],
+      [w('cavaleiro', 1, 1), w('cisao', 8, 1.1, 3), w('corredor', 16, 0.4, 4)],
       [w('elite', 2, 6), w('volatil', 8, 1, 3)],
       [w('couracado', 12, 0.9), w('espectro', 8, 0.9, 4)],
       [w('cisao', 12, 0.9), w('alado', 14, 0.6, 4)],
@@ -61,6 +64,7 @@ export const STAGES = [
   },
   {
     id: 'sombras', name: 'Bosque das Sombras', reward: 'sombras', hp: 0.75, bossHp: 0.5, gold: 1000,
+    rule: { id: 'nevoa', name: 'Névoa', tip: 'Alcance 25% menor. Perto das lanternas, ou com heróis de luz, a névoa não atrapalha.', lights: [[240, 260], [600, 260], [775, 260]], radius: 110, range: 0.75 },
     path: [[-30, 270], [150, 270], [150, 110], [330, 110], [330, 430], [510, 430], [510, 110], [690, 110], [690, 430], [860, 430], [860, 230]],
     waves: [
       [w('rastejante', 14, 0.6)],
@@ -68,7 +72,7 @@ export const STAGES = [
       [w('invocador', 2, 5), w('corredor', 10, 0.5, 2)],
       [w('espectro', 10, 0.8), w('alado', 8, 0.8, 4)],
       [w('regenerador', 9, 1.1), w('invocador', 2, 5, 3)],
-      [w('cisao', 9, 1), w('espectro', 10, 0.8, 4)],
+      [w('observador', 1, 1), w('cisao', 9, 1, 3), w('espectro', 10, 0.8, 4)],
       [w('invocador', 4, 3), w('couracado', 8, 1.2, 3)],
       [w('espectro', 18, 0.5), w('elite', 1, 1, 5)],
       [w('regenerador', 14, 0.8), w('alado', 12, 0.7, 4)],
@@ -78,7 +82,8 @@ export const STAGES = [
     ],
   },
   {
-    id: 'templo', name: 'Templo Celestial', reward: 'sagrada', hp: 0.76, bossHp: 0.8, gold: 1100,
+    id: 'templo', name: 'Templo Celestial', reward: 'sagrada', hp: 0.7, bossHp: 0.8, gold: 1100,
+    rule: { id: 'ventania', name: 'Ventania', tip: 'Inimigos voadores são 20% mais rápidos.', flying: 1.2 },
     path: [[-30, 170], [730, 170], [730, 440], [250, 440], [250, 60], [490, 60], [490, 310]],
     waves: [
       [w('alado', 10, 0.9)],
@@ -86,7 +91,7 @@ export const STAGES = [
       [w('couracado', 7, 1.3), w('alado', 8, 0.8, 3)],
       [w('regenerador', 9, 1.1), w('corredor', 14, 0.4, 3)],
       [w('alado', 20, 0.45), w('volatil', 6, 1.2, 4)],
-      [w('elite', 2, 5), w('alado', 10, 0.8, 4)],
+      [w('dragonete', 1, 1), w('elite', 2, 5, 3), w('alado', 10, 0.8, 4)],
       [w('cisao', 12, 0.9), w('espectro', 10, 0.8, 4)],
       [w('couracado', 14, 0.8), w('regenerador', 8, 1.1, 4)],
       [w('elite', 3, 4), w('alado', 18, 0.5, 4)],
@@ -97,6 +102,7 @@ export const STAGES = [
   },
   {
     id: 'caos', name: 'Fenda do Caos', reward: 'caos', hp: 0.85, bossHp: 0.8, gold: 1200,
+    rule: { id: 'fenda', name: 'Fenda instável', tip: 'A cada onda um elemento fica instável e causa +60% de dano.', elements: ['fire', 'shadow', 'ice', 'light'], bonus: 0.6 },
     path: [[-30, 90], [190, 90], [420, 270], [190, 450], [700, 450], [870, 270], [700, 90], [560, 90], [560, 270]],
     waves: [
       [w('rastejante', 12, 0.5), w('corredor', 10, 0.5, 3)],
@@ -104,7 +110,7 @@ export const STAGES = [
       [w('volatil', 8, 1), w('alado', 10, 0.7, 3)],
       [w('regenerador', 10, 1), w('corredor', 16, 0.4, 3)],
       [w('elite', 2, 5), w('espectro', 10, 0.8, 3)],
-      [w('cisao', 12, 0.8), w('alado', 14, 0.6, 3)],
+      [w('sentinela', 1, 1), w('cisao', 12, 0.8, 3), w('alado', 14, 0.6, 3)],
       [w('invocador', 5, 2.5), w('couracado', 10, 1, 4)],
       [w('elite', 4, 4), w('volatil', 10, 0.9, 4)],
       [w('espectro', 20, 0.5), w('regenerador', 12, 0.9, 4)],

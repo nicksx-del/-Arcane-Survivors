@@ -2,7 +2,7 @@
 import { MAP, TOWERS, ENEMIES, CONFIG } from './data.js';
 import { stageOf } from './sim.js';
 import { THEMES } from './themes.js';
-import { ROUTES, routeOf, pointAt, computeStats, pickTarget } from './combat.js';
+import { ROUTES, routeOf, pointAt, ruleOf, surge, blizzard, computeStats, pickTarget } from './combat.js';
 import { sprite, faceUrl, foe, foeFlash, FOX } from './sprites.js';
 import { createFx } from './fx.js';
 
@@ -263,6 +263,39 @@ function drawRoutes(c, g, now) {
   for (let d = (now * 40) % 30; d < AIR.length - 30; d += 30) oval(c, ...pointAt(AIR, d), 2.2, 2.2, 'rgba(150,240,225,.55)');
 }
 
+// marcas no chão da regra da fase (o que o jogador precisa ver para posicionar)
+function drawRule(c, g, now) {
+  const r = ruleOf(g);
+  for (const [x, y] of r.spots ?? []) {
+    oval(c, x, y + 16, r.radius, r.radius * 0.5, 'rgba(255,214,107,.42)');
+    circle(c, x, y, r.radius + Math.sin(now * 2 + x) * 2, 'rgba(255,214,107,.14)', '#ffe082', 3.5);
+    for (const dx of [-14, 0, 14]) circle(c, x + dx, y + 16 - ((now * 14 + dx + 20) % 30), 2.2, '#fff3c4');
+  }
+  for (const [x, y] of r.lights ?? []) {
+    const glow = c.createRadialGradient(x, y, 10, x, y, r.radius);
+    glow.addColorStop(0, 'rgba(255,205,110,.28)');
+    glow.addColorStop(1, 'rgba(255,205,110,0)');
+    c.fillStyle = glow;
+    c.fillRect(x - r.radius, y - r.radius, r.radius * 2, r.radius * 2);
+    circle(c, x, y, r.radius, null, 'rgba(255,220,150,.35)', 1.5);
+  }
+  if (r.vents) {
+    const soon = g.phase === 'wave' && g.waveTime % r.every >= r.every - r.warn;
+    for (const [x, y] of r.vents) {
+      circle(c, x, y, r.radius, soon ? `rgba(255,90,30,${0.2 + Math.sin(now * 14) * 0.1})` : 'rgba(255,110,40,.07)', soon ? '#ffb04a' : 'rgba(255,150,70,.5)', soon ? 3 : 1.5);
+      oval(c, x, y, 20, 10, '#3a1008');
+      oval(c, x, y, 13, 6, soon ? '#ffd257' : '#ff6a1f');
+    }
+  }
+}
+// véu por cima de tudo: nevasca
+function drawWeather(c, g, now) {
+  if (!blizzard(g)) return;
+  c.fillStyle = 'rgba(200,225,255,.2)';
+  c.fillRect(0, 0, MAP.width, MAP.height);
+  for (let i = 0; i < 90; i++) oval(c, (i * 137 + now * (90 + (i % 5) * 20)) % MAP.width, (i * 71 + now * (60 + (i % 7) * 12)) % MAP.height, 2.2, 2.2, 'rgba(255,255,255,.85)');
+}
+
 function drawCore(c, g, now) {
   const [x, y] = stageOf(g).path.at(-1);
   const hurt = g.core / CONFIG.core;
@@ -306,7 +339,7 @@ export function drawHero(c, char, x, y, { frame = 'idle', now = 0, flip = false,
 }
 
 // altura do desenho em múltiplos do raio de colisão
-const FOE_TALL = { couracado: 3, cisao: 2.6, fragmento: 2.6, elite: 3.1 };
+const FOE_TALL = { matriarca: 2.6, dragonete: 2.8, couracado: 3, cisao: 2.6, fragmento: 2.6, elite: 3.1 };
 const tall = (type) => FOE_TALL[type] ?? (ENEMIES[type].boss ? 3.9 : 3.3);
 
 // (x, y) é o centro do corpo, onde os golpes acertam.
@@ -383,6 +416,7 @@ export function draw(c, g, view, dt, now) {
   if (dt && (jx || jy)) c.drawImage(backdrop, jx * cam.s, jy * cam.s);
   c.setTransform(cam.s, 0, 0, cam.s, cam.ox + (dt ? jx * cam.s : 0), cam.oy + (dt ? jy * cam.s : 0));
   drawRoutes(c, g, now);
+  drawRule(c, g, now);
   for (const z of g.zones) fx.lava(c, z, g.time, now);
   fx.draw(c, 0);
   drawCore(c, g, now);
@@ -450,7 +484,7 @@ export function draw(c, g, view, dt, now) {
     if (g.rules.chain > g.time) circle(c, e.x, e.y, d.size + 6 + Math.sin(now * 9) * 2, null, TOWERS.vazio.color, 2.5);
     if (e.shield > 0) circle(c, e.x, e.y - d.size * 0.8, d.size * 2.1, 'rgba(150,120,255,.12)', '#b9a4ff', 3);
     if (e.casting > 0) circle(c, e.x, e.y, d.roar.radius, `rgba(255,61,129,${0.1 + Math.sin(now * 20) * 0.05})`, '#ff3d81', 2);
-    if (!d.boss && e.hp < e.maxHp && !hidden) {
+    if (!d.boss && !d.mini && e.hp < e.maxHp && !hidden) {
       const bar = Math.max(26, d.size * 2);
       const hp = Math.max(0, e.hp / e.maxHp);
       c.fillStyle = '#161226'; c.fillRect(e.x - bar / 2 - 1, e.y - foeTop(e.type) - 9, bar + 2, 6);
@@ -465,7 +499,8 @@ export function draw(c, g, view, dt, now) {
   for (const q of g.clones) fx.clone(c, q, TOWERS.caos.color, now);
   fx.draw(c, 1);
 
-  const boss = g.enemies.find((e) => ENEMIES[e.type].boss);
+  drawWeather(c, g, now);
+  const boss = g.enemies.find((e) => ENEMIES[e.type].boss) ?? g.enemies.find((e) => ENEMIES[e.type].mini);
   if (boss) {
     const w = 480;
     const x = (MAP.width - w) / 2;
@@ -473,7 +508,7 @@ export function draw(c, g, view, dt, now) {
     c.fillStyle = '#ff3d81'; c.fillRect(x, 34, (w * Math.max(0, boss.hp)) / boss.maxHp, 10);
     c.strokeStyle = '#fff'; c.lineWidth = 1; c.strokeRect(x, 34, w, 10);
     c.font = 'bold 15px Grenze, serif'; c.fillStyle = '#fff'; c.textAlign = 'center';
-    c.fillText(`${ENEMIES[boss.type].name} · Fase ${boss.bossPhase}/3${boss.shield > 0 ? ` · Escudo ${boss.shield}` : ''}${boss.casting > 0 ? ' · CARREGANDO GRITO' : ''}`, MAP.width / 2, 27);
+    c.fillText(`${ENEMIES[boss.type].name}${boss.bossPhase ? ` · Fase ${boss.bossPhase}/3` : ''}${boss.shield > 0 ? ` · Escudo ${boss.shield}` : ''}${boss.casting > 0 ? ' · CARREGANDO GRITO' : ''}`, MAP.width / 2, 27);
   }
 
   if (view.ghost) {

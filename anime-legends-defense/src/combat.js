@@ -32,6 +32,18 @@ function applyMods(stats, mods) {
   }
 }
 
+// Regra da fase
+export const ruleOf = (g) => STAGES.find((s) => s.id === g.stage).rule;
+export const surge = (g) => ruleOf(g).elements?.[Math.max(0, g.wave - (g.phase === 'build' ? 0 : 1)) % ruleOf(g).elements.length];
+export const blizzard = (g) => ruleOf(g).id === 'nevasca' && g.phase === 'wave' && g.waveTime % ruleOf(g).every >= ruleOf(g).every - ruleOf(g).length;
+const near = (tower, spots, radius) => spots.some(([x, y]) => Math.hypot(tower.x - x, tower.y - y) <= radius);
+function applyRule(g, tower, s) {
+  const r = ruleOf(g);
+  if (r.spots && near(tower, r.spots, r.radius)) { s.damage *= r.damage; s.range *= r.range; }
+  if (r.lights && s.element !== 'light' && !near(tower, r.lights, r.radius)) s.range *= r.range;
+  if (blizzard(g) && !g.towers.some((a) => TOWERS[a.char].stats.element === 'fire' && (a === tower || dist2d(a, tower) <= builtStats(a).range))) s.rate *= r.rate;
+}
+
 // Atributos com as melhorias compradas; refeitos só quando a torre evolui.
 const built = new WeakMap();
 export function builtStats(tower) {
@@ -78,6 +90,7 @@ export function computeStats(g, tower) {
   s.rate *= 1 + aura.auraRate;
   s.damage *= 1 + aura.auraDamage;
   s.range *= 1 + aura.auraRange;
+  applyRule(g, tower, s);
   for (const [k, max] of Object.entries(LIMITS)) if (s[k] > max) s[k] = max;
   return s;
 }
@@ -136,7 +149,8 @@ export function dealDamage(g, enemy, amount, { type, element, pen = 0, tower, st
   if (enemy.status.soak > 0 && type === 'magic') dmg *= 1 + enemy.power.soak;
   if (enemy.status.freeze > 0) dmg *= 1 + (stats?.vsFrozen ?? 0);
   if (def.flying) dmg *= 1 + (stats?.vsAir ?? 0);
-  if (def.boss) dmg *= 1 + (stats?.bossDamage ?? 0);
+  if (def.boss || def.mini) dmg *= 1 + (stats?.bossDamage ?? 0);
+  if (element && element === surge(g)) dmg *= 1 + ruleOf(g).bonus;
   if (element && element !== 'none') dmg *= (def.weak?.[element] ?? 1) * (1 + (stats?.elementDamage ?? 0));
   if (!raw && !stats?.eclipse) {
     const shred = enemy.status.shred > 0 ? enemy.power.shred : 0;

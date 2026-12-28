@@ -1,6 +1,7 @@
 // HUD, entrada e laço principal. Toda ação do jogador passa por command().
 import { createGame, stageOf, command, step, canPlace, upgradeCost, upgradeBlock, sellValue } from './sim.js';
-import { computeStats } from './combat.js';
+import { computeStats, ruleOf, surge } from './combat.js';
+const ELEMENT = { fire: 'Fogo', shadow: 'Sombra', ice: 'Gelo', light: 'Luz' };
 import { TOWERS, ENEMIES, STAGES, CONFIG, PATHS, PRIORITIES, MAP } from './data.js';
 import { draw, resetEffects, RARITY } from './render.js';
 import { ICONS } from './icons.js';
@@ -149,7 +150,8 @@ function buildWaveInfo() {
   const next = stageOf(g).waves[g.phase === 'build' ? g.wave : g.wave - 1];
   if (!next) return;
   const n = g.phase === 'build' ? g.wave + 1 : g.wave;
-  $('wavetitle').textContent = g.phase === 'build' ? `Próxima: onda ${n}` : `Onda ${n} em combate`;
+  const boost = surge(g); // só a Fenda do Caos
+  $('wavetitle').textContent = (g.phase === 'build' ? `Próxima: onda ${n}` : `Onda ${n} em combate`) + (boost ? ` · ${ELEMENT[boost]} +${pct(ruleOf(g).bonus)}` : '');
   const totals = next.reduce((m, { enemy, count }) => m.set(enemy, (m.get(enemy) ?? 0) + count), new Map());
   $('wavelist').replaceChildren(...[...totals].map(([type, count]) => {
     const li = document.createElement('li');
@@ -187,7 +189,8 @@ function waveTip(n) {
   const { waves } = stageOf(g);
   const seen = new Set(waves.slice(0, n - 1).flat().map((q) => q.enemy));
   const fresh = waves[n - 1]?.find((q) => !seen.has(q.enemy) && ENEMIES[q.enemy].tip);
-  return fresh ? ENEMIES[fresh.enemy].tip : '';
+  if (fresh) return ENEMIES[fresh.enemy].tip;
+  return n === 1 ? ruleOf(g).tip : '';
 }
 const wavesWon = () => (g.phase === 'won' || g.phase === 'build' ? g.wave : g.wave - 1);
 
@@ -241,7 +244,7 @@ function hud() {
   $('start').disabled = g.phase !== 'build';
   const startLabel = g.phase === 'build' ? `Iniciar onda ${g.wave + 1}` : 'Em combate';
   if ($('start').textContent !== startLabel) $('start').textContent = startLabel;
-  $('tip').textContent = g.phase !== 'build' ? '' : g.towers.length ? waveTip(g.wave + 1) : 'Posicione seus heróis no mapa.';
+  $('tip').textContent = g.phase !== 'build' ? '' : g.towers.length ? waveTip(g.wave + 1) : g.wave ? 'Posicione seus heróis no mapa.' : ruleOf(g).tip;
   if (shown.paused !== paused) {
     shown.paused = paused;
     $('pause').innerHTML = paused ? ICONS.play : ICONS.pause;
