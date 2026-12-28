@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anime Legends Defense</title>
+<meta name="claude:search" content="Protótipo de tower defense com personagens de anime originais, em português. Posicione um esquadrão, sobreviva a 15 ondas de Aberrações e derrote o chefe. Estilo Bloons TD com sinergias, melhorias em dois caminhos e habilidades supremas.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap">
+<style>
+:root{--bg:#100d1c;--panel:#1a1630;--line:#322a55;--text:#eeeaf8;--dim:#a79fc4;--accent:#ffd45c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Cinzel,serif;margin:0;letter-spacing:.02em}
+button,select{font:inherit;color:var(--text);background:#2a2349;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+#app{max-width:1360px;margin:0 auto;padding:8px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"top top" "stage side" "dock side";align-content:start}
+#top{grid-area:top;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 12px}
+.stat small{color:var(--dim);margin-right:8px}.stat b{font-size:17px;font-variant-numeric:tabular-nums}
+.spacer{flex:1}
+label.opt{color:var(--dim);display:flex;align-items:center;gap:4px}
+#stage{grid-area:stage;position:relative}
+#map{width:min(100%,(100dvh - 290px)*16/9);margin:0 auto;aspect-ratio:16/9;display:block;border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:crosshair}
+#toast{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:max-content;max-width:94%;background:#0c0a16ee;border:1px solid var(--line);border-radius:8px;padding:6px 12px;opacity:0;pointer-events:none;transition:opacity .2s;text-align:center}
+#toast.show{opacity:1}
+#dock{grid-area:dock;display:grid;gap:8px;align-content:start}
+#ults{display:flex;flex-wrap:wrap;gap:6px;min-height:46px}
+.ult{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;background:linear-gradient(to right,color-mix(in srgb,var(--c) 35%,#2a2349) var(--fill,0%),#2a2349 var(--fill,0%))}
+.ult:not(:disabled){border-color:var(--c);box-shadow:0 0 10px color-mix(in srgb,var(--c) 55%,transparent)}
+#squad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.card{display:flex;flex-direction:column;align-items:center;padding:6px 2px;line-height:1.25;position:relative;border-bottom:3px solid var(--c)}
+.card .n{font-weight:700}.card .k{font-size:11px;color:var(--dim)}.card .p{font-size:12px;color:var(--accent)}
+.card kbd{position:absolute;top:4px;left:6px;font-size:10px;color:var(--dim)}
+.card.poor{opacity:.5}.card.active{border-color:var(--c);background:#3a2f66}
+#side{grid-area:side;display:grid;gap:8px;align-content:start}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.box header{display:flex;gap:10px;align-items:center}.box h2{font-size:17px}.box h3{font-size:14px;margin-bottom:6px}
+small,.hint{color:var(--dim)}.hint{margin:8px 0 0}
+#wavelist{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px}
+#wavelist li{display:flex;align-items:center;gap:4px}#wavelist canvas{width:26px;height:26px}
+#start{background:var(--accent);color:#201503;border:0;font-weight:700;min-width:150px}
+#start:disabled{background:#2a2349;color:var(--dim)}
+dl{display:grid;grid-template-columns:1fr auto;margin:8px 0;gap:0 10px}dt{color:var(--dim)}dd{margin:0;font-variant-numeric:tabular-nums}
+.up{display:block;width:100%;text-align:left;margin-top:8px}.up span{display:block;color:var(--dim);font-size:13px}.up em{float:right;color:var(--accent);font-style:normal}
+.row{display:flex;gap:6px;margin-top:10px}.row button{flex:1}.danger:hover:not(:disabled){border-color:#ff5c7a}
+.overlay{position:fixed;inset:0;background:#0a0814e6;display:grid;place-items:center;padding:16px;overflow:auto;z-index:5}
+.sheet{max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;text-align:center}
+.sheet h1{font-size:clamp(24px,6vw,34px);color:var(--accent)}
+.sheet ul{text-align:left;padding-left:18px}.sheet #r-stats{list-style:none;padding:0}
+#r-stats li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
+.big{background:var(--accent);color:#201503;border:0;font-weight:700;padding:12px 34px;margin-top:8px}
+.rotate{display:none}
+@media(orientation:portrait){#map{width:100%}}
+@media(max-width:860px) and (orientation:portrait){#app{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "stage" "dock" "side"}.rotate{display:block}.card .k,.card kbd{display:none}.ult span{font-size:12px}#start{flex:1}}
+@media(max-height:520px) and (orientation:landscape){
+  #app{grid-template-columns:44px minmax(0,1fr) 210px;grid-template-areas:"top top top" "ults stage side" "squad squad side";padding:4px;gap:4px;font-size:12px}
+  #top{gap:4px}#top button,.stat{padding:3px 8px}.stat b{font-size:14px}.stat small{margin-right:4px}
+  #map{width:min(100%,(100dvh - 100px)*16/9)}
+  #dock{display:contents}.rotate{display:none}
+  #ults{grid-area:ults;flex-direction:column;flex-wrap:nowrap;max-height:calc(100dvh - 100px);overflow:auto;min-height:0}
+  .ult{padding:2px;justify-content:center;flex:none}.ult span{display:none}
+  #squad{grid-area:squad}.card{flex-direction:row;justify-content:center;gap:4px;padding:2px}.card canvas{width:28px!important;height:28px!important}.card .n,.card .k,.card kbd{display:none}
+  #side{max-height:calc(100dvh - 45px);overflow:auto}.box{padding:8px}
+}
+</style>
+</head>
+<body>
+<main id="app">
+  <div id="top">
+    <div class="stat"><small>Núcleo</small><b id="core"></b></div>
+    <div class="stat"><small>Ouro</small><b id="gold"></b></div>
+    <div class="stat"><small>Onda</small><b id="wave"></b></div>
+    <span class="spacer"></span>
+    <button id="start"></button>
+    <button id="speed" aria-label="Velocidade"></button>
+    <button id="pause"></button>
+  </div>
+  <div id="stage">
+    <canvas id="map" width="960" height="540" aria-label="Mapa do Reino Verde"></canvas>
+    <div id="toast" role="status"></div>
+  </div>
+  <div id="dock">
+    <div id="ults" aria-label="Habilidades supremas"></div>
+    <div id="squad" aria-label="Esquadrão"></div>
+    <p class="hint rotate">No celular, deite o aparelho para ver o mapa maior.</p>
+  </div>
+  <aside id="side">
+    <section class="box"><h3 id="wavetitle"></h3><ul id="wavelist"></ul><p class="hint" id="wavehint"></p></section>
+    <section class="box" id="panel"></section>
+    <section class="box"><label class="opt"><input type="checkbox" id="auto"> ondas automáticas</label><label class="opt"><input type="checkbox" id="numbers" checked> números de dano</label></section>
+  </aside>
+</main>
+<div class="overlay" id="menu">
+  <div class="sheet">
+    <h1>Anime Legends Defense</h1>
+    <p>ECLIPSE: as dimensões se fundem e as Aberrações avançam sobre o núcleo do Reino Verde. Você é um Invocador.</p>
+    <ul>
+      <li>Posicione até 2 cópias de cada personagem e sobreviva a 15 ondas.</li>
+      <li>Combine: <b>Lyra</b> marca, <b>Kael</b> destrói marcados, <b>Nyx</b> espalha a marca.</li>
+      <li>Supremas carregam em combate. Acione-as nos botões abaixo do mapa.</li>
+      <li>Teclado: 1–5 personagens, Espaço inicia ou pausa, Esc cancela.</li>
+    </ul>
+    <p class="hint" id="best"></p>
+    <button class="big" id="play">Jogar</button>
+  </div>
+</div>
+<div class="overlay" id="result" hidden>
+  <div class="sheet">
+    <h1 id="r-title"></h1>
+    <p id="r-text"></p>
+    <ul id="r-stats"></ul>
+    <button class="big" id="again">Jogar de novo</button>
+  </div>
+</div>
+<script type="module" src="./src/ui.js"></script>
+</body>
+</html>
