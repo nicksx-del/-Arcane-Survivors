@@ -3,7 +3,8 @@ import { MAP, TOWERS, ENEMIES, CONFIG } from './data.js';
 import { stageOf } from './sim.js';
 import { THEMES } from './themes.js';
 import { ROUTES, pointAt, computeStats, pickTarget } from './combat.js';
-import { sprite, FOX } from './sprites.js';
+import { sprite, faceUrl, FOX } from './sprites.js';
+import { createFx } from './fx.js';
 
 export const RARITY = {
   rare: { name: 'Raro', short: 'R', color: '#4d9bff' },
@@ -15,7 +16,11 @@ export const RARITY = {
 const INK = '#161226';
 
 const TAU = Math.PI * 2;
-let effects = [];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const faces = {};
+const face = (char) => (faces[char] ??= Object.assign(new Image(), { src: faceUrl(char) }));
+export const makeFx = () => createFx({ fox: FOX, face });
+const fx = makeFx();
 let backdrop = null;
 let backdropKey = '';
 
@@ -283,12 +288,16 @@ const facing = new Map();
 
 // (x, y) é o ponto dos pés. frame: idle | attack | ult.
 export function drawHero(c, char, x, y, { frame = 'idle', now = 0, flip = false, push = 0 } = {}) {
-  const { img, box: [w, h, ax, ay] } = sprite(char, frame);
+  const pose = sprite(char, frame);
+  const { img, box: [w, h, ax, ay] } = pose;
+  const reach = frame !== 'idle' && pose === sprite(char, 'idle') ? 26 : 17; // quem só tem um desenho se move mais
   if (!img.complete || !img.naturalWidth) return;
   c.save();
   c.translate(x, y);
   c.scale(flip ? -HERO_SCALE : HERO_SCALE, HERO_SCALE);
-  c.translate(push * 9, 0);
+  c.translate(push * reach, 0);
+  c.rotate(push * 0.11);
+  c.scale(1 + push * 0.07, 1 - push * 0.07);
   const breath = Math.sin(now * 2.6 + x) * 0.018;
   c.scale(1 - breath * 0.5, 1 + breath);
   c.imageSmoothingQuality = 'high';
@@ -296,11 +305,12 @@ export function drawHero(c, char, x, y, { frame = 'idle', now = 0, flip = false,
   c.restore();
 }
 
-export function drawEnemy(c, type, x, y, now, { frozen = false, hidden = false, scale = 1 } = {}) {
+export function drawEnemy(c, type, x, y, now, { frozen = false, hidden = false, scale = 1, hurt = 0 } = {}) {
   const d = ENEMIES[type];
   const r = d.size * scale;
   c.save();
   c.translate(x, y + (now ? Math.abs(Math.sin(now * 9 + x * 0.08)) * -2 : 0));
+  if (hurt) c.scale(1 + hurt * 0.22, 1 - hurt * 0.2);
   c.outline = 1.5;
   c.globalAlpha = hidden ? 0.22 : d.invisible ? 0.75 : 1;
   const color = frozen ? '#bfeaff' : d.color;
@@ -339,61 +349,31 @@ export function drawEnemy(c, type, x, y, now, { frozen = false, hidden = false, 
   circle(c, -r * 0.3, r * 0.05, Math.max(1.6, r * 0.13), eye);
   circle(c, r * 0.3, r * 0.05, Math.max(1.6, r * 0.13), eye);
   c.outline = 0;
+  if (hurt) { c.globalAlpha = hurt * hurt * 0.75; oval(c, 0, 0, r * 1.02, r * 1.02, '#fff'); }
   c.restore();
 }
 
 function statusMarks(c, e, now) {
   const r = ENEMIES[e.type].size;
   if (e.status.mark > 0) poly(c, [[e.x, e.y - r - 19], [e.x + 5, e.y - r - 14], [e.x, e.y - r - 9], [e.x - 5, e.y - r - 14]], '#ffd45c');
-  if (e.status.burn > 0) for (let i = 0; i < 3; i++) circle(c, e.x + Math.sin(now * 9 + i * 2) * r, e.y - ((now * 30 + i * 9) % 22), 2.5, '#ff8a3d');
-  if (e.status.freeze > 0) { c.fillStyle = 'rgba(180,235,255,.45)'; c.fillRect(e.x - r - 3, e.y - r - 3, r * 2 + 6, r * 2 + 6); }
+  if (e.status.burn > 0) for (let i = 0; i < 4; i++) {
+    const [x, h] = [e.x + (i - 1.5) * r * 0.55, r * (0.8 + Math.sin(now * 14 + i * 2) * 0.35)];
+    poly(c, [[x - 5, e.y + r * 0.5], [x + Math.sin(now * 11 + i) * 3, e.y + r * 0.5 - h * 1.7], [x + 5, e.y + r * 0.5]], '#ff7a2ccc');
+    poly(c, [[x - 2.5, e.y + r * 0.5], [x, e.y + r * 0.5 - h * 0.9], [x + 2.5, e.y + r * 0.5]], '#ffe07a');
+  }
+  if (e.status.freeze > 0) {
+    const q = r + 5;
+    c.outline = 1.5;
+    poly(c, [[e.x - q, e.y + q], [e.x - q * 1.15, e.y - q * 0.2], [e.x - q * 0.5, e.y - q * 1.25], [e.x + q * 0.35, e.y - q], [e.x + q * 1.1, e.y - q * 0.45], [e.x + q, e.y + q]], 'rgba(160,226,255,.55)');
+    c.outline = 0;
+    poly(c, [[e.x - q * 0.75, e.y + q * 0.5], [e.x - q * 0.8, e.y - q * 0.2], [e.x - q * 0.35, e.y - q * 0.95], [e.x - q * 0.45, e.y]], 'rgba(255,255,255,.7)');
+  }
   else if (e.status.slow > 0) circle(c, e.x, e.y, r + 3, null, 'rgba(111,214,255,.8)', 1.5);
   if (e.status.silence > 0) { c.strokeStyle = '#b98cff'; c.lineWidth = 2; c.beginPath(); c.moveTo(e.x - 5, e.y + r + 3); c.lineTo(e.x + 5, e.y + r + 8); c.moveTo(e.x + 5, e.y + r + 3); c.lineTo(e.x - 5, e.y + r + 8); c.stroke(); }
-  if (e.status.stun > 0) circle(c, e.x + Math.cos(now * 8) * r, e.y - r, 2.5, '#fff');
+  if (e.status.stun > 0) for (let i = 0; i < 3; i++) circle(c, e.x + Math.cos(now * 8 + i * 2.1) * r, e.y - r - 3 + Math.sin(now * 8 + i * 2.1) * 3, 2.8, '#ffe36a', INK, 1);
 }
 
-function addEffects(events, showNumbers) {
-  for (const e of events) {
-    if (e.kind === 'hit') {
-      if (showNumbers && e.value >= 1 && effects.length < 90) effects.push({ ...e, x: e.x + (Math.random() - 0.5) * 16, life: 0.6, max: 0.6 });
-    } else {
-      const life = { boom: 0.35, slash: 0.18, roar: 0.6, ult: 1.1, death: 0.35, leak: 0.7, text: 1.3, place: 0.45 }[e.kind] ?? 0.4;
-      effects.push({ ...e, life, max: life });
-    }
-  }
-  events.length = 0;
-}
-
-function drawEffects(c, dt) {
-  c.textAlign = 'center';
-  for (const e of effects) {
-    e.life -= dt;
-    const k = Math.max(0, e.life / e.max);
-    c.globalAlpha = k;
-    if (e.kind === 'hit') {
-      c.font = `${e.crit ? 'bold 17px' : '12px'} Barlow Semi Condensed, system-ui`;
-      c.fillStyle = e.crit ? '#ffd45c' : '#fff';
-      c.fillText(e.value, e.x, e.y - 18 - (1 - k) * 18);
-    } else if (e.kind === 'boom') circle(c, e.x, e.y, e.radius * (1 - k * 0.6), null, e.color, 4);
-    else if (e.kind === 'death') for (let i = 0; i < 6; i++) circle(c, e.x + Math.cos(i) * (1 - k) * 30, e.y + Math.sin(i) * (1 - k) * 30, 3, e.color);
-    else if (e.kind === 'slash') {
-      c.strokeStyle = e.color; c.lineWidth = 5 * k + 1; c.beginPath(); c.arc(e.x, e.y, 18, -2.4 + (1 - k) * 2, 0.4 + (1 - k) * 2); c.stroke();
-    } else if (e.kind === 'place') {
-      c.strokeStyle = e.color; c.lineWidth = 3;
-      c.beginPath(); c.ellipse(e.x, e.y + 16, 20 + (1 - k) * 26, 9 + (1 - k) * 12, 0, 0, TAU); c.stroke();
-      for (let i = 0; i < 6; i++) oval(c, e.x + Math.cos(i * 1.05) * 20, e.y + 10 - (1 - k) * 36 - (i % 3) * 6, 2, 4, e.color);
-    } else if (e.kind === 'roar') circle(c, e.x, e.y, e.radius * (1.1 - k * 0.3), 'rgba(255,61,129,.2)', '#ff3d81', 5);
-    else if (e.kind === 'leak') { c.font = 'bold 22px Barlow Semi Condensed, system-ui'; c.fillStyle = '#ff5c7a'; c.fillText(`-${e.value}`, e.x - 20, e.y - 44 - (1 - k) * 20); }
-    else if (e.kind === 'ult') {
-      circle(c, e.x, e.y, (e.radius ?? 420) * (1 - k * k), null, e.color, 6 * k + 2);
-      c.font = 'bold 26px Grenze, serif'; c.fillStyle = e.color; c.fillText(e.name, MAP.width / 2, 70 + 28 * effects.filter((o) => o.kind === 'ult').indexOf(e));
-    } else if (e.kind === 'text') { c.font = 'bold 18px Barlow Semi Condensed, system-ui'; c.fillStyle = '#fff'; c.fillText(e.text, e.x, e.y - (1 - k) * 16); }
-    c.globalAlpha = 1;
-  }
-  effects = effects.filter((e) => e.life > 0);
-}
-
-export function resetEffects() { effects = []; facing.clear(); }
+export function resetEffects() { fx.reset(); facing.clear(); }
 
 export function draw(c, g, view, dt, now) {
   const { cam } = view;
@@ -404,9 +384,18 @@ export function draw(c, g, view, dt, now) {
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.drawImage(backdrop, 0, 0);
-  c.setTransform(cam.s, 0, 0, cam.s, cam.ox, cam.oy);
+  fx.calm = calm.matches || view.softFx;
+  fx.ui = Math.min(2, Math.max(1, (0.8 * (devicePixelRatio || 1)) / cam.s));
+  for (const e of g.events) {
+    if (e.kind === 'death') fx.show(1, 0.2, (q, k) => { q.globalAlpha = k; drawEnemy(q, e.type, e.x, e.y, 0, { hurt: 1, scale: 1 + (1 - k) * 0.5 }); });
+  }
+  fx.absorb(g.events, g, { numbers: view.showNumbers });
+  fx.update(dt);
+  const [jx, jy] = fx.shakeOffset();
+  if (dt && (jx || jy)) c.drawImage(backdrop, jx * cam.s, jy * cam.s);
+  c.setTransform(cam.s, 0, 0, cam.s, cam.ox + (dt ? jx * cam.s : 0), cam.oy + (dt ? jy * cam.s : 0));
   drawRoutes(c, g, now);
-  addEffects(g.events, view.showNumbers);
+  fx.draw(c, 0);
   drawCore(c, g, now);
 
   const selected = g.towers.find((t) => t.id === view.selected);
@@ -416,11 +405,17 @@ export function draw(c, g, view, dt, now) {
   }
   for (const t of [...g.towers].sort((a, b) => a.y - b.y)) {
     const def = TOWERS[t.char];
-    const rate = computeStats(g, t).rate;
-    const attack = Math.max(0, (t.cooldown * rate - 0.6) / 0.4);
-    const target = pickTarget(g, t, computeStats(g, t));
+    const stats = computeStats(g, t);
+    const target = pickTarget(g, t, stats);
+    // golpe: recua um instante antes, avança rápido, volta devagar
+    const since = 1 / stats.rate - t.cooldown;
+    const swing = Math.min(0.32, 0.55 / stats.rate);
+    const attacking = t.shots > 0 && since < swing;
+    const beat = since / swing;
+    const push = attacking ? (beat < 0.2 ? beat / 0.2 : (1 - beat) / 0.8) : target && t.cooldown > 0 && t.cooldown < 0.12 ? -0.5 * (1 - t.cooldown / 0.12) : 0;
     if (target) facing.set(t.id, target.x < t.x);
-    const casting = t.formUntil > g.time || effects.some((e) => e.kind === 'ult' && e.x === t.x && e.y === t.y);
+    const casting = t.formUntil > g.time || fx.isCasting(t.id);
+    if (t.formUntil > g.time) fx.aura(c, t.x, t.y, def.color, now);
     oval(c, t.x, t.y + 17, 22, 10, `${def.color}40`);
     c.strokeStyle = def.color;
     c.lineWidth = t.id === view.selected ? 5 : 3;
@@ -428,7 +423,7 @@ export function draw(c, g, view, dt, now) {
     c.strokeStyle = t.id === view.selected ? '#fff' : 'rgba(255,255,255,.55)';
     c.lineWidth = 1.2;
     c.beginPath(); c.ellipse(t.x, t.y + 17, 16, 6.5, 0, 0, TAU); c.stroke();
-    drawHero(c, t.char, t.x, t.y + 20, { frame: casting ? 'ult' : attack > 0 ? 'attack' : 'idle', now, flip: facing.get(t.id), push: attack });
+    drawHero(c, t.char, t.x, t.y + 20, { frame: casting ? 'ult' : attacking ? 'attack' : 'idle', now, flip: facing.get(t.id), push });
     if (t.buffs?.until > g.time) for (let i = 0; i < 3; i++) oval(c, t.x + (i - 1) * 13, t.y + 16 - ((now * 26 + i * 13) % 40), 1.6, 4, '#e3b8ff');
     for (let i = 0; i < t.level; i++) {
       const px = t.x + (i - (t.level - 1) / 2) * 8;
@@ -447,7 +442,9 @@ export function draw(c, g, view, dt, now) {
   for (const e of order) {
     const d = ENEMIES[e.type];
     const hidden = d.invisible && !e.revealed && !(e.status.mark > 0);
-    drawEnemy(c, e.type, e.x, e.y, now, { frozen: e.status.freeze > 0, hidden });
+    const blow = fx.hurtOf(e.id);
+    const kick = blow ? blow.k * (d.boss ? 2 : 6) : 0;
+    drawEnemy(c, e.type, e.x + (kick && Math.cos(blow.angle) * kick), e.y + (kick && Math.sin(blow.angle) * kick), now, { frozen: e.status.freeze > 0, hidden, hurt: hidden ? 0 : (blow?.k ?? 0) });
     statusMarks(c, e, now);
     if (e.shield > 0) circle(c, e.x, e.y, d.size + 10, 'rgba(150,120,255,.2)', '#b9a4ff', 3);
     if (e.casting > 0) circle(c, e.x, e.y, d.roar.radius, `rgba(255,61,129,${0.1 + Math.sin(now * 20) * 0.05})`, '#ff3d81', 2);
@@ -460,13 +457,10 @@ export function draw(c, g, view, dt, now) {
     }
   }
   for (const p of g.projectiles) {
-    if (g.towers.find((t) => t.id === p.tower)?.char === 'haru' && FOX.naturalWidth) {
-      c.drawImage(FOX, p.x - 11, p.y - 15, 22, (22 * FOX.naturalHeight) / FOX.naturalWidth);
-      continue;
-    }
-    circle(c, p.x, p.y, 7, `${p.color}55`);
-    circle(c, p.x, p.y, 3.5, p.color);
+    const t = g.towers.find((q) => q.id === p.tower);
+    if (t) fx.projectile(c, p, t.char, t, g.enemies.find((q) => q.id === p.target), now, dt);
   }
+  fx.draw(c, 1);
 
   const boss = g.enemies.find((e) => ENEMIES[e.type].boss);
   if (boss) {
@@ -487,5 +481,5 @@ export function draw(c, g, view, dt, now) {
     c.globalAlpha = 1;
     circle(c, x, y + 12, 20, null, valid ? '#7ef08a' : '#ff5c7a', 3);
   }
-  drawEffects(c, dt);
+  fx.draw(c, 2);
 }

@@ -16,6 +16,7 @@ npm test      # simulação + balanceamento (Node 22, sem dependências)
 | `src/combat.js` | Atributos, alvo, dano, status |
 | `src/sim.js` | Estado, comandos, ondas, chefe (determinístico, sem DOM) |
 | `src/render.js` / `src/ui.js` / `src/icons.js` | Cenário e heróis em canvas, HUD, entrada, ícones |
+| `src/fx.js` | Efeitos: ataque de cada herói, impactos por elemento, mortes e supremas (só lê eventos) |
 | `src/sprites.js` / `assets/` | Quadros idle, ataque e suprema e retratos, recortados da folha de arte |
 | `tools/bot.js` | Jogador automático usado nos testes de balanceamento |
 | `docs/DESIGN.md` | Análise, arquitetura, modelo de dados, plano e riscos |

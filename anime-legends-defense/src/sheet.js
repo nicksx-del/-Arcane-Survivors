@@ -1,6 +1,6 @@
 // Peças visuais de herói compartilhadas entre a partida e o menu.
 import { TOWERS, CONFIG } from './data.js';
-import { drawHero, RARITY } from './render.js';
+import { drawHero, drawEnemy, makeFx, RARITY } from './render.js';
 import { ICONS, ROLES } from './icons.js';
 import { faceUrl } from './sprites.js';
 
@@ -74,15 +74,51 @@ export function heroSheet(char, stars = 0) {
 }
 
 // Demonstração em laço: parado, ataque, suprema.
+const fx = makeFx();
+let act = {};
 export function playDemo(demo, char, now) {
   if (!demo?.clientWidth) return;
   const dpr = Math.min(2, devicePixelRatio || 1);
   const [w, h] = [demo.clientWidth, demo.clientHeight];
   if (demo.width !== Math.round(w * dpr)) { demo.width = Math.round(w * dpr); demo.height = Math.round(h * dpr); }
-  const t = calm.matches ? 0 : (now / 1000) % 4;
-  const frame = t < 1 ? 'idle' : t < 1.45 ? 'attack' : t < 2 ? 'idle' : t < 2.45 ? 'attack' : t < 2.8 ? 'idle' : 'ult';
   const c = demo.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, h);
-  drawHero(c, char, w / 2, h - 16, { frame, now: now / 1000 });
+  if (calm.matches) { drawHero(c, char, w / 2, h - 16, {}); return; }
+
+  // herói à esquerda, alvo de treino à direita: dois ataques e a suprema a cada 4 s
+  const def = TOWERS[char];
+  const [hero, foe] = [{ x: w * 0.27, y: h - 34 }, { x: w * 0.78, y: h - 36, id: 1 }];
+  if (act.char !== char) { fx.reset(); act = { char, last: now, t: 0, shot: null }; }
+  const dt = Math.min(0.05, (now - act.last) / 1000);
+  const before = act.t;
+  act.last = now;
+  act.t = (before + dt) % 4;
+  const at = (q) => before < q && act.t >= q;
+  const land = () => {
+    const spot = { x: foe.x, y: foe.y, element: def.stats.element, color: def.color };
+    if (def.stats.splash) fx.absorb([{ kind: 'boom', ...spot, radius: 34 }]);
+    fx.absorb([{ kind: 'hit', ...spot, id: 1, fromX: hero.x, fromY: hero.y, crit: false }]);
+  };
+  if (at(0.7) || at(1.7)) {
+    fx.absorb([{ kind: 'shot', char, x: hero.x, y: hero.y, tx: foe.x, ty: foe.y }]);
+    if (def.stats.projectileSpeed) act.shot = { x: hero.x, y: hero.y };
+    else land();
+  }
+  if (at(2.7)) fx.absorb([{ kind: 'ult', char, x: hero.x, y: hero.y }], null, { local: true });
+  if (act.shot) {
+    act.shot.x += def.stats.projectileSpeed * 0.6 * dt;
+    act.shot.y += ((foe.y - hero.y) * def.stats.projectileSpeed * 0.6 * dt) / (foe.x - hero.x);
+    if (act.shot.x >= foe.x) { act.shot = null; land(); }
+  }
+  fx.update(dt);
+  const s = now / 1000;
+  const blow = fx.hurtOf(1)?.k ?? 0;
+  const beat = [0.7, 1.7].map((q) => act.t - q).find((q) => q >= 0 && q < 0.4);
+  const push = beat === undefined ? 0 : beat < 0.07 ? beat / 0.07 : 1 - (beat - 0.07) / 0.33;
+  fx.draw(c, 0);
+  drawEnemy(c, 'rastejante', foe.x + blow * 6, foe.y, 0, { scale: 1.25, hurt: blow });
+  drawHero(c, char, hero.x, hero.y + 20, { frame: act.t > 2.7 ? 'ult' : beat !== undefined ? 'attack' : 'idle', now: s, push });
+  if (act.shot) fx.projectile(c, act.shot, char, hero, foe, s, dt);
+  fx.draw(c, 1);
 }

@@ -339,6 +339,7 @@ $('start').onclick = () => act({ type: 'startWave' });
 $('pause').onclick = () => { paused = !paused; };
 $('speed').onclick = () => { speed = (speed % 3) + 1; };
 $('numbers').onchange = (e) => { view.showNumbers = e.target.checked; };
+$('softfx').onchange = (e) => { view.softFx = e.target.checked; };
 
 function startStage(stage) {
   g = createGame({ stage, squad: [...save.squad], stars: { ...save.owned } });

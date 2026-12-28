@@ -150,7 +150,7 @@ function castUlt(g, t) {
   const stats = computeStats(g, t);
   const power = (u.power ?? 0) * (stats.damage / def.stats.damage);
   const hit = (e, amount) => dealDamage(g, e, amount, { type: 'magic', element: stats.element, tower: t, stats });
-  emit(g, { kind: 'ult', x: t.x, y: t.y, name: u.name, color: def.color, radius: u.radius });
+  emit(g, { kind: 'ult', tower: t.id, char: t.char, x: t.x, y: t.y, name: u.name, radius: u.radius });
   const alive = g.enemies.filter((e) => !e.dead);
   if (u.kind === 'judgement') {
     for (const e of alive) {
@@ -215,7 +215,7 @@ function onHit(g, tower, stats, target, amount, crit) {
   if (stats.freezeEvery && tower.shots % stats.freezeEvery === 0) for (const e of [target, ...near(stats.splash ?? 0)]) applyStatus(g, e, 'freeze', 1.2);
 
   if (stats.splash) {
-    emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.splash, color: TOWERS[tower.char].color });
+    emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.splash, element: stats.element, color: TOWERS[tower.char].color });
     for (const e of near(stats.splash)) {
       dealDamage(g, e, amount, opts);
       afflict(e);
@@ -223,7 +223,7 @@ function onHit(g, tower, stats, target, amount, crit) {
     afflict(target);
   } else if (stats.spread) {
     if (wasMarked) {
-      emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.spread, color: TOWERS[tower.char].color });
+      emit(g, { kind: 'boom', x: target.x, y: target.y, radius: stats.spread, element: stats.element, color: TOWERS[tower.char].color });
       for (const e of near(stats.spread)) {
         applyStatus(g, e, 'mark', 4);
         dealDamage(g, e, amount * stats.echo, opts);
@@ -255,10 +255,10 @@ function towerStep(g, t, dt) {
   for (const e of targets) {
     const crit = random(g) < stats.critChance;
     const amount = stats.damage * (crit ? stats.critDamage : 1);
+    emit(g, { kind: 'shot', char: t.char, x: t.x, y: t.y, tx: e.x, ty: e.y, crit });
     if (stats.projectileSpeed) {
       g.projectiles.push({ x: t.x, y: t.y, target: e.id, tower: t.id, stats, amount, crit, color: TOWERS[t.char].color });
     } else {
-      emit(g, { kind: 'slash', x: e.x, y: e.y, fromX: t.x, fromY: t.y, color: TOWERS[t.char].color });
       onHit(g, t, stats, e, amount, crit);
     }
   }
@@ -340,7 +340,7 @@ function onDeath(g, e) {
   const def = ENEMIES[e.type];
   g.kills += 1;
   if (!e.summoned) g.gold += def.gold; // lacaios invocados não dão ouro (evita farm)
-  emit(g, { kind: 'death', x: e.x, y: e.y, color: def.color, radius: def.size });
+  emit(g, { kind: 'death', x: e.x, y: e.y, color: def.color, radius: def.size, type: e.type, boss: Boolean(def.boss) });
   if (def.explode) {
     emit(g, { kind: 'boom', x: e.x, y: e.y, radius: def.explode.radius, color: def.color });
     for (const t of g.towers) if (dist2d(t, e) <= def.explode.radius) stunTower(g, t, def.explode.stun);

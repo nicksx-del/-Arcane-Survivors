@@ -132,5 +132,5 @@ export function dealDamage(g, enemy, amount, { type, element, pen = 0, tower, st
   if (tower) tower.damageDone += Math.min(dmg, enemy.hp);
   enemy.hp -= dmg;
   if (enemy.hp <= 0) enemy.dead = true;
-  if (!raw) emit(g, { kind: 'hit', x: enemy.x, y: enemy.y, value: Math.round(dmg), crit });
+  if (!raw && tower) emit(g, { kind: 'hit', id: enemy.id, x: enemy.x, y: enemy.y, fromX: tower.x, fromY: tower.y, value: Math.round(dmg), crit, element, color: TOWERS[tower.char].color });
 }
