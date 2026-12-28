@@ -6,7 +6,7 @@ export const GACHA = {
   cost10: 900,
   startGems: 900,
   perWave: 10,
-  perStar: 100,
+  perRank: 50,
   firstClear: 300,
   maxStars: 5,
   squad: 6,
@@ -18,6 +18,14 @@ export const GACHA = {
   refund: { rare: 20, epic: 30, legendary: 60, mythic: 200, secret: 400 },
 };
 const ORDER = Object.keys(GACHA.rates);
+
+// Nota da fase, do pior ao melhor; o índice é o que fica salvo. F = derrota.
+export const RANKS = ['F', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+// núcleo restante (fração) a partir do qual vale C, B, A, S, SS e SSS
+const RANK_CORE = [0.2, 0.375, 0.55, 0.75, 0.9, 1];
+export const rankOf = (won, core) => (won ? 1 + RANK_CORE.filter((f) => core >= f * CONFIG.core).length : 0);
+// progresso antigo, de 0 a 3 estrelas
+const FROM_STARS = [0, 1, 3, 7];
 
 export const BANNERS = [
   { id: 'chamas', name: 'Chama e Dragão', featured: ['dante', 'yuna', 'kurohime'] },
@@ -51,7 +59,7 @@ export function readSave(text) {
   s.pity = { legendary: count(raw.pity?.legendary, GACHA.pityLegendary - 1), mythic: count(raw.pity?.mythic, GACHA.pityMythic - 1) };
   for (const { id } of STAGES) {
     const q = raw.stages?.[id];
-    if (q) s.stages[id] = { stars: count(q.stars, 3), waves: count(q.waves) };
+    if (q) s.stages[id] = { rank: count(q.rank ?? FROM_STARS[q.stars], RANKS.length - 1), waves: count(q.waves) };
   }
   if (raw.infinite === true) s.infinite = true;
   if (Array.isArray(raw.history)) s.history = raw.history.filter((c) => Object.hasOwn(TOWERS, c)).slice(0, 50);
@@ -121,22 +129,22 @@ export function toggleSquad(save, char) {
 
 export function unlocked(save, stageId) {
   const i = STAGES.findIndex((s) => s.id === stageId);
-  return i === 0 || (i > 0 && (save.stages[STAGES[i - 1].id]?.stars ?? 0) > 0);
+  return i === 0 || (i > 0 && (save.stages[STAGES[i - 1].id]?.rank ?? 0) > 0);
 }
 
 // waves: ondas vencidas nesta partida.
 export function payout(save, stageId, { won, waves, core }) {
   const stage = STAGES.find((s) => s.id === stageId);
-  const old = save.stages[stageId] ?? { stars: 0, waves: 0 };
-  const stars = won ? 1 + (core >= CONFIG.core / 2) + (core >= CONFIG.core) : 0;
-  const first = won && old.stars === 0;
-  const gems = waves * GACHA.perWave + Math.max(0, stars - old.stars) * GACHA.perStar + (first ? GACHA.firstClear : 0);
+  const old = save.stages[stageId] ?? { rank: 0, waves: 0 };
+  const rank = rankOf(won, core);
+  const first = won && old.rank === 0;
+  const gems = waves * GACHA.perWave + Math.max(0, rank - old.rank) * GACHA.perRank + (first ? GACHA.firstClear : 0);
   save.gems += gems;
-  save.stages[stageId] = { stars: Math.max(old.stars, stars), waves: Math.max(old.waves, waves) };
+  save.stages[stageId] = { rank: Math.max(old.rank, rank), waves: Math.max(old.waves, waves) };
   let reward = null;
   if (first && !Object.hasOwn(save.owned, stage.reward)) {
     save.owned[stage.reward] = 0;
     reward = stage.reward;
   }
-  return { gems, stars, reward };
+  return { gems, rank, reward };
 }

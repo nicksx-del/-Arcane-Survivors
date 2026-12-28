@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GACHA, BANNERS, newSave, readSave, pool, pull, payout, toggleSquad, unlocked } from '../src/meta.js';
+import { GACHA, BANNERS, RANKS, rankOf, newSave, readSave, pool, pull, payout, toggleSquad, unlocked } from '../src/meta.js';
 import { TOWERS, STAGES, CONFIG } from '../src/data.js';
 
 const high = () => 0.999; // sorteio fixo no fim da tabela não serve: cada teste escolhe o seu
@@ -82,13 +82,13 @@ test('repetido vira estrela até o limite; depois devolve cristais', () => {
   assert.ok(ren.at(-1).refund > 0);
 });
 
-test('recompensa: primeira vitória libera a torre e a próxima fase; estrelas só pagam uma vez', () => {
+test('recompensa: primeira vitória libera a torre e a próxima fase; a nota só paga o que melhorar', () => {
   const s = newSave();
   const [first, second] = STAGES;
   assert.equal(unlocked(s, first.id), true);
   assert.equal(unlocked(s, second.id), false);
   const a = payout(s, first.id, { won: true, waves: 15, core: CONFIG.core });
-  assert.equal(a.stars, 3);
+  assert.equal(RANKS[a.rank], 'SSS');
   assert.equal(a.reward, first.reward);
   assert.ok(Object.hasOwn(s.owned, first.reward));
   assert.equal(unlocked(s, second.id), true);
@@ -137,4 +137,18 @@ test('gemas infinitas invoca sem gastar, e a opção sobrevive ao recarregar', (
   assert.ok(s.gems >= 0 && s.gems < GACHA.cost10);
   assert.equal(readSave(JSON.stringify(s)).infinite, true);
   assert.equal(readSave(JSON.stringify({ infinite: 'sim' })).infinite, undefined);
+});
+
+test('nota pela vida do núcleo: derrota é F, núcleo intacto é SSS', () => {
+  const letter = (won, core) => RANKS[rankOf(won, core)];
+  assert.equal(letter(false, 40), 'F');
+  assert.deepEqual([1, 8, 15, 22, 30, 36, 40].map((c) => letter(true, c)), ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS']);
+});
+
+test('estrelas salvas antes viram nota sem perder fase aberta', () => {
+  const old = JSON.stringify({ stages: { [STAGES[0].id]: { stars: 1, waves: 15 }, [STAGES[1].id]: { stars: 3, waves: 12 } } });
+  const s = readSave(old);
+  assert.equal(RANKS[s.stages[STAGES[0].id].rank], 'D');
+  assert.equal(RANKS[s.stages[STAGES[1].id].rank], 'SSS');
+  assert.equal(unlocked(s, STAGES[2].id), true);
 });

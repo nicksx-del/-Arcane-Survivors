@@ -1,4 +1,5 @@
 // Peças visuais de herói compartilhadas entre a partida e o menu.
+import { RANKS } from './meta.js';
 import { TOWERS, CONFIG, PATHS } from './data.js';
 import { mods, traits } from './text.js';
 import { drawHero, drawEnemy, makeFx, RARITY } from './render.js';
@@ -38,6 +39,7 @@ export const ultLine = (def) => `<p class="ultline" style="--c:${def.color}"><sp
 export const pathName = (def, i) => (i === 1 ? def.job[0] : PATHS.names[i]);
 export const pathList = (def) => `<div class="paths"><p>Dois caminhos por personagem: um vai até o nível ${PATHS.max}, o outro até o ${PATHS.second}.</p>${def.paths.map((path, i) => `<details class="p${i}"${i === 1 ? ' open' : ''}><summary>${pathName(def, i)}</summary><ol>${path.map((q) => `<li><b>${q.name}</b> ${mods(q)}</li>`).join('')}</ol></details>`).join('')}</div>`;
 
+export const rankBadge = (rank) => `<span class="rank r${rank}" role="img" aria-label="Nota ${RANKS[rank]}"><b aria-hidden="true">${RANKS[rank]}</b></span>`;
 export const starRow = (n) => (n ? `<span class="stars" aria-label="${n} estrelas de repetido">${'★'.repeat(n)}</span>` : '');
 export const GEM = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z" fill="#5fd9ff"/><path d="M7 3l5 6 5-6M2 9h20M12 9v12" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.3"/></svg>';
 

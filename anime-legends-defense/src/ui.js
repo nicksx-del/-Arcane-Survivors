@@ -7,7 +7,7 @@ import { draw, resetEffects, RARITY } from './render.js';
 import { ICONS } from './icons.js';
 import { pct, mods } from './text.js';
 import { sprite, foeUrl } from './sprites.js';
-import { portrait, badge, roleMark, traitList, bars, head, ultLine, heroSheet, playDemo, starRow, pathName, GEM } from './sheet.js';
+import { portrait, badge, roleMark, traitList, bars, head, ultLine, heroSheet, playDemo, starRow, rankBadge, pathName, GEM } from './sheet.js';
 import { openHub, closeHub, finish, save } from './hub.js';
 
 const $ = (id) => document.getElementById(id);
@@ -197,10 +197,10 @@ const wavesWon = () => (g.phase === 'won' || g.phase === 'build' ? g.wave : g.wa
 function showResult() {
   const won = g.phase === 'won';
   const stage = stageOf(g);
-  const { gems, stars, reward } = finish(g, { won, waves: wavesWon(), core: g.core });
+  const { gems, rank, reward } = finish(g, { won, waves: wavesWon(), core: g.core });
   const next = won ? STAGES[STAGES.indexOf(stage) + 1] : null;
   $('r-title').textContent = won ? 'Vitória' : 'O núcleo caiu';
-  $('r-stars').innerHTML = won ? [0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">★</i>`).join('') : '';
+  $('r-rank').innerHTML = rankBadge(rank);
   $('r-text').textContent = won ? `${stage.name}. Núcleo restante: ${g.core}/${CONFIG.core}.` : `${stage.name}, onda ${g.wave} de ${stage.waves.length}. ${waveTip(g.wave) || 'Ajuste o esquadrão e tente de novo.'}`;
   $('r-gems').innerHTML = `${GEM}+${gems}`;
   $('r-reward').hidden = !reward;

@@ -3,7 +3,7 @@ import { TOWERS, STAGES, ENEMIES } from './data.js';
 import { GACHA, BANNERS, readSave, pool, pull, payout, toggleSquad, unlocked } from './meta.js';
 import { drawBackdrop, RARITY } from './render.js';
 import { ROLES } from './icons.js';
-import { portrait, badge, roleMark, heroSheet, playDemo, starRow, pathList, GEM } from './sheet.js';
+import { portrait, badge, roleMark, heroSheet, playDemo, starRow, rankBadge, pathList, GEM } from './sheet.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'ald.save.v1';
@@ -67,13 +67,13 @@ function stagesScreen() {
   const grid = el('<div class="stages"></div>');
   STAGES.forEach((stage, i) => {
     const open = unlocked(save, stage.id);
-    const { stars = 0, waves = 0 } = save.stages[stage.id] ?? {};
+    const { rank = 0, waves = 0 } = save.stages[stage.id] ?? {};
     const boss = ENEMIES[stage.waves.at(-1).find((q) => ENEMIES[q.enemy].boss).enemy].name;
     const b = el(`<button class="stage" id="stage-${stage.id}" ${open ? '' : 'disabled'} aria-pressed="${stage.id === stageId}">
       <span class="body"><b>${i + 1}. ${stage.name}</b>
-      <span class="st">${[0, 1, 2].map((n) => `<i class="${n < stars ? 'on' : ''}">★</i>`).join('')}</span>
-      <small>${open ? `${stage.waves.length} ondas. Chefe: ${boss}. ${stage.rule.name}${!stars && waves ? `. Seu melhor: onda ${waves}` : ''}` : `Vença ${STAGES[i - 1].name} para abrir`}</small></span>
-      <span class="prize ${stars ? 'got' : ''}"><small>${stars ? 'Obtida' : 'Libera'}</small></span></button>`);
+      ${rank ? rankBadge(rank) : ''}
+      <small>${open ? `${stage.waves.length} ondas. Chefe: ${boss}. ${stage.rule.name}${!rank && waves ? `. Seu melhor: onda ${waves}` : ''}` : `Vença ${STAGES[i - 1].name} para abrir`}</small></span>
+      <span class="prize ${rank ? 'got' : ''}"><small>${rank ? 'Obtida' : 'Libera'}</small></span></button>`);
     b.prepend(thumb(stage));
     b.querySelector('.prize').prepend(portrait(stage.reward));
     b.onclick = () => { stageId = stage.id; render(); };

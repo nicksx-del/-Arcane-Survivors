@@ -165,7 +165,16 @@ body:not(.choosing) #panel .does{display:none}#ups{margin-top:10px}#panel header
 .gems{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:22px;font-weight:700}.gem{font-size:1.1em}
 #screen{max-width:1240px;margin:auto;padding:18px 20px 28px}
 .note{margin:0 0 14px;padding:9px 14px;background:#4a2136;border-left:3px solid var(--danger);color:#ffd5dc;font-weight:600}
-.st{display:flex;gap:2px;font-size:20px;line-height:1}.st i{font-style:normal;color:#0a0814;-webkit-text-stroke:1px #8f86b8}.st i.on{color:var(--gold);-webkit-text-stroke:0}
+.rank{display:inline-block;font:italic 700 40px/1 var(--ui);letter-spacing:-.12em;-webkit-text-stroke:0;transform:skewX(-10deg);filter:drop-shadow(0 1px 0 #0a0814) drop-shadow(0 0 7px var(--glow));align-self:flex-start;justify-self:start}
+.rank b{display:block;font-weight:700;padding:0 .2em 0 .04em;background:linear-gradient(165deg,var(--a) 30%,var(--b) 52%,var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+.r0{--a:#ff4a55;--b:#e0103a;--c:#a3126e;--glow:#e0103a}
+.r1{--a:#ffc2a3;--b:#f29c78;--c:#c96f55;--glow:#c96f5588}
+.r2{--a:#d2f7d8;--b:#4fd188;--c:#1f8f4c;--glow:#35c97a99}
+.r3{--a:#7ef0ff;--b:#2f9bff;--c:#2350e0;--glow:#2f9bff}
+.r4{--a:#fff8b0;--b:#ffbe2e;--c:#ff7a3c;--glow:#ff9d2e}
+.r5{--a:#fbffb0;--b:#4dffc3;--c:#1fd6ff;--glow:#b257ff}
+.r6{--a:#fffbe0;--b:#ff9d8a;--c:#ff3d6e;--glow:#e23ce0}
+.r7{--a:#fffbf0;--b:#ff5cb8;--c:#a12ee8;--glow:#ff3a5c}
 .stars{color:var(--gold);font-size:12px;letter-spacing:-1px;margin-left:5px}
 
 .stages{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -232,7 +241,7 @@ details{margin-top:14px;background:#1f1a38;border-radius:8px;padding:10px 14px}s
 #reveal .row{gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;z-index:1}#reveal .row button{flex:0 1 auto;margin:0}#more:disabled{opacity:.45}
 .play .row{animation:show .3s 2.1s backwards}.play.one .row{animation-delay:1.3s}
 #skip{display:none;position:absolute;right:16px;top:16px}.play #skip{display:block;animation:hide 0s 2.3s forwards}
-#r-stars{justify-content:center;font-size:44px;margin-top:6px}
+#r-rank .rank{font-size:108px;justify-self:center;align-self:center}#r-rank{text-align:center;margin-top:6px}
 #r-reward{display:flex;align-items:center;gap:12px;text-align:left;background:#2b2452;border:2px solid var(--gold);border-radius:8px;padding:8px;margin-top:10px}#r-reward .face{width:70px;height:84px;object-fit:cover;object-position:top;border-radius:5px}#r-reward b{display:block;font:700 20px var(--title)}
 #result .row{margin-top:12px}
 @keyframes drop{from{opacity:0;transform:translateY(30px) rotateY(80deg)}}
@@ -339,7 +348,7 @@ details{margin-top:14px;background:#1f1a38;border-radius:8px;padding:10px 14px}s
 <div class="overlay" id="result" hidden>
   <div class="sheet">
     <h1 id="r-title"></h1>
-    <div class="st" id="r-stars"></div>
+    <div id="r-rank"></div>
     <p id="r-text"></p>
     <div class="gems" id="r-gems"></div>
     <div id="r-reward" hidden></div>
