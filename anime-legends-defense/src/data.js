@@ -30,7 +30,7 @@ export const MAP = { width: 960, height: 540 };
 export const PATHS = { names: ['Dano', 'Especialidade', 'Apoio'], cost: [0.4, 0.7, 1.4, 2.8], max: 4, second: 2, open: 2 };
 
 const BOSS = {
-  name: 'Devorador do Véu', category: 'boss', hp: 10000, speed: 20, armor: 60, mres: 60, gold: 300, leak: 40, color: '#ff3d81', size: 34,
+  name: 'Dragão do Véu', category: 'boss', hp: 10000, speed: 20, armor: 60, mres: 60, gold: 300, leak: 40, color: '#ff3d81', size: 34,
   boss: true, tip: 'CHEFE: o Grito atordoa quem está perto; o Escudo cai com muitos golpes rápidos; na Fúria chegam reforços.', immune: ['stun', 'freeze', 'silence'], slowResist: 0.7, noScale: true,
   roar: { every: 8, cast: 2, radius: 135, stun: 2.5 },
   shield: { hits: 45, every: 14, damageTaken: 0.1, at: 0.66 },
@@ -39,7 +39,7 @@ const BOSS = {
 
 // weak: multiplicador por elemento (>1 fraqueza, <1 resistência)
 export const ENEMIES = {
-  rastejante: { name: 'Rastejante', category: 'basic', hp: 60, speed: 55, armor: 0, mres: 0, gold: 6, leak: 1, color: '#7bd17b', size: 13 },
+  rastejante: { name: 'Ninja', category: 'basic', hp: 60, speed: 55, armor: 0, mres: 0, gold: 6, leak: 1, color: '#7bd17b', size: 13 },
   corredor: { name: 'Corredor', category: 'fast', hp: 45, speed: 115, armor: 0, mres: 0, gold: 6, leak: 1, color: '#e9e36a', size: 11 },
   couracado: { name: 'Couraçado', category: 'armored', hp: 200, speed: 38, armor: 150, mres: 0, gold: 14, leak: 3, color: '#9aa4b5', size: 17, tip: 'Couraçados: dano físico quase não passa. Use magia ou quem corrói armadura.' },
   alado: { name: 'Alado', category: 'flying', hp: 70, speed: 62, armor: 0, mres: 0, gold: 9, leak: 2, color: '#8fe3d0', size: 13, flying: true, weak: { light: 1.4 }, tip: 'Alados voam em linha reta (rota pontilhada). Nem todo herói alcança o ar.' },
@@ -51,8 +51,8 @@ export const ENEMIES = {
   invocador: { name: 'Invocador', category: 'summoner', hp: 320, speed: 34, armor: 20, mres: 40, gold: 22, leak: 5, color: '#c58cff', size: 17, summon: { enemy: 'rastejante', every: 3 }, tip: 'Invocadores criam lacaios. Foque neles (alvo "Mais forte") ou silencie.' },
   elite: { name: 'Colosso', category: 'elite', hp: 800, speed: 38, armor: 80, mres: 60, gold: 40, leak: 10, color: '#ffb347', size: 21, immune: ['stun', 'freeze'], slowResist: 0.5, tip: 'Colossos são imunes a congelamento e atordoamento.' },
   devorador: BOSS,
-  glacial: { ...BOSS, name: 'Rainha Glacial', color: '#6fc8ff', armor: 90, weak: { fire: 1.3, ice: 0.5 }, fury: { ...BOSS.fury, summons: ['couracado', 'alado', 'alado'] } },
-  fornalha: { ...BOSS, name: 'Coração da Fornalha', color: '#ff6a2b', speed: 24, weak: { water: 1.3, ice: 1.2, fire: 0.5 }, fury: { ...BOSS.fury, summons: ['volatil', 'corredor', 'corredor'] } },
+  glacial: { ...BOSS, name: 'Chama Glacial', color: '#6fc8ff', armor: 90, weak: { fire: 1.3, ice: 0.5 }, fury: { ...BOSS.fury, summons: ['couracado', 'alado', 'alado'] } },
+  fornalha: { ...BOSS, name: 'Senhor da Fornalha', color: '#ff6a2b', speed: 24, weak: { water: 1.3, ice: 1.2, fire: 0.5 }, fury: { ...BOSS.fury, summons: ['volatil', 'corredor', 'corredor'] } },
   ceifador: { ...BOSS, name: 'Ceifador do Bosque', color: '#8f5bff', weak: { light: 1.3, shadow: 0.85 }, fury: { ...BOSS.fury, summons: ['espectro', 'espectro', 'espectro'] } },
   serafim: { ...BOSS, name: 'Serafim Caído', color: '#ffd76b', weak: { shadow: 1.2, light: 0.6 }, fury: { ...BOSS.fury, summons: ['alado', 'alado', 'alado'] } },
   caotico: { ...BOSS, name: 'Arauto do Caos', color: '#ff3dcb', armor: 90, mres: 90, fury: { ...BOSS.fury, summons: ['espectro', 'volatil', 'alado', 'corredor'] } },

@@ -2,10 +2,10 @@
 import { createGame, stageOf, command, step, canPlace, upgradeCost, upgradeBlock, sellValue } from './sim.js';
 import { computeStats } from './combat.js';
 import { TOWERS, ENEMIES, STAGES, CONFIG, PATHS, PRIORITIES, MAP } from './data.js';
-import { draw, drawEnemy, resetEffects, RARITY } from './render.js';
+import { draw, resetEffects, RARITY } from './render.js';
 import { ICONS } from './icons.js';
 import { pct, mods } from './text.js';
-import { sprite } from './sprites.js';
+import { sprite, foeUrl } from './sprites.js';
 import { portrait, badge, roleMark, traitList, bars, head, ultLine, heroSheet, playDemo, starRow, pathName, GEM } from './sheet.js';
 import { openHub, closeHub, finish, save } from './hub.js';
 
@@ -153,10 +153,10 @@ function buildWaveInfo() {
   const totals = next.reduce((m, { enemy, count }) => m.set(enemy, (m.get(enemy) ?? 0) + count), new Map());
   $('wavelist').replaceChildren(...[...totals].map(([type, count]) => {
     const li = document.createElement('li');
-    const c = document.createElement('canvas');
-    c.width = c.height = 52;
-    drawEnemy(c.getContext('2d'), type, 26, 28, 0, { scale: 13 / ENEMIES[type].size });
-    li.append(c, `${ENEMIES[type].name} ×${count}`);
+    const img = new Image();
+    img.src = foeUrl(type);
+    img.alt = '';
+    li.append(img, `${ENEMIES[type].name} ×${count}`);
     return li;
   }));
 }

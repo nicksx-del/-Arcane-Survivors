@@ -35,6 +35,23 @@ function load(name) {
   img.src = new URL(`../assets/${name}.webp`, import.meta.url).href;
   return img;
 }
+const foeArt = (type) => `foe-${type === 'fragmento' ? 'cisao' : type}`; // o fragmento é uma Cisão pequena
+export const foeUrl = (type) => new URL(`../assets/${foeArt(type)}.webp`, import.meta.url).href;
+const foes = {};
+export const foe = (type) => foes[type] ??= load(foeArt(type));
+const flashes = {};
+// silhueta branca do golpe recebido
+export function foeFlash(type) {
+  const img = foe(type);
+  if (flashes[type] || !img.naturalWidth) return flashes[type];
+  const canvas = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight });
+  const c = canvas.getContext('2d');
+  c.drawImage(img, 0, 0);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  return flashes[type] = canvas;
+}
 export const faceUrl = (char) => new URL(`../assets/${char}-face.webp`, import.meta.url).href;
 export const FOX = load('haru-fox');
 // Carrega os quadros só quando o herói aparece. Quem tem um desenho só usa o mesmo em toda ação.

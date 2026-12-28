@@ -78,7 +78,7 @@ Equipamentos e passivas usam o mesmo `Effect`, para mudar comportamento e não s
 | Balanceamento | Testes com bot (`tools/bot.js`). O bot não é um jogador: dificuldade real é desconhecida |
 | Save e gacha no cliente são editáveis | Aceito enquanto o jogo for local e gratuito. Venda ou co-op exigem levar `meta.js` para um servidor autoritativo |
 | Legal (loot box, idade, LGPD) | Item 1.2; revisão jurídica antes de contas e vendas |
-| Arte e animação | Hoje é vetor gerado por código, provisório; produção de arte é o maior custo futuro |
+| Arte e animação | Heróis e inimigos vêm de folhas de arte, com um desenho por inimigo e movimento por código; animação quadro a quadro é o maior custo futuro |
 | Telas pequenas | Toque duplo para posicionar; falta testar em aparelhos reais |
 | Determinismo entre máquinas | Servidor é a autoridade; clientes não precisam bater bit a bit |
 

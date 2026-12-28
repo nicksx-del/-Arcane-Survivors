@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, command, step, spawnEnemy, upgradeCost, upgradeBlock } from '../src/sim.js';
@@ -315,4 +316,8 @@ test('A Deusa: quem chega ao núcleo volta ao começo, menos chefes', () => {
   spawnEnemy(g, 'devorador', { dist: 1e5 });
   step(g, 1 / 60);
   assert.ok(g.core < core);
+});
+
+test('todo inimigo tem arte', () => {
+  for (const type of Object.keys(ENEMIES)) assert.ok(existsSync(new URL(`../assets/foe-${type === 'fragmento' ? 'cisao' : type}.webp`, import.meta.url)), type);
 });

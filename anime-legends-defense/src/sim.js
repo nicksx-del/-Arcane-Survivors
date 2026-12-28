@@ -420,7 +420,7 @@ function onDeath(g, e) {
   const def = ENEMIES[e.type];
   g.kills += 1;
   if (!e.summoned) g.gold += def.gold; // lacaios invocados não dão ouro (evita farm)
-  emit(g, { kind: 'death', x: e.x, y: e.y, color: def.color, radius: def.size, type: e.type, boss: Boolean(def.boss) });
+  emit(g, { kind: 'death', id: e.id, x: e.x, y: e.y, color: def.color, radius: def.size, type: e.type, boss: Boolean(def.boss) });
   if (g.rules.chain > g.time) {
     const { radius, power } = CONFIG.chain;
     emit(g, { kind: 'pull', x: e.x, y: e.y, radius: radius * 0.6, color: TOWERS.vazio.color });
