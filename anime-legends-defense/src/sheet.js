@@ -17,6 +17,13 @@ export function portrait(char) {
   img.src = faceUrl(char);
   return img;
 }
+// sprite de corpo inteiro, sem fundo: pintado de preto vira silhueta
+export function shadow(char) {
+  const img = portrait(char);
+  img.className = 'shadow';
+  img.src = img.src.replace('-face.webp', '-idle.webp');
+  return img;
+}
 export const badge = (r) => `<span class="rar" style="--r:${RARITY[r].color}" role="img" aria-label="${RARITY[r].name}">${RARITY[r].short}</span>`;
 
 export const roleMark = (char) => {
@@ -41,17 +48,21 @@ export const pathList = (def) => `<div class="paths"><p>Dois caminhos por person
 
 export const rankBadge = (rank) => `<span class="rank r${rank}" role="img" aria-label="Nota ${RANKS[rank]}"><b aria-hidden="true">${RANKS[rank]}</b></span>`;
 export const starRow = (n) => (n ? `<span class="stars" aria-label="${n} estrelas de repetido">${'★'.repeat(n)}</span>` : '');
+// 5 estrelas de repetido dão título; 3 aceleram a suprema.
+const FIVE = { DPS: 'Lâmina Suprema', AOE: 'Cataclismo', Debuffer: 'Ruína do Véu', Controle: 'Senhor do Instante', Suporte: 'Guardião Eterno', Invocador: 'Soberano das Legiões' };
+export const fiveStarTitle = (char) => FIVE[TOWERS[char].role];
+const milestones = (char, stars) => `<p class="milestones"><span class="${stars >= 3 ? 'on' : ''}">3★ suprema carrega 25% mais rápido</span><span class="${stars >= 5 ? 'on' : ''}">5★ aura e título “${fiveStarTitle(char)}”</span></p>`;
 export const GEM = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l5 6-10 12L2 9z" fill="#5fd9ff"/><path d="M7 3l5 6 5-6M2 9h20M12 9v12" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.3"/></svg>';
 
 // Ficha completa de um herói fora de campo: usada na bandeja e na coleção.
 export function heroSheet(char, stars = 0) {
   const def = TOWERS[char];
   const s = { ...def.stats, damage: def.stats.damage * (1 + CONFIG.starDamage * stars) };
-  return `${head(char, def.title + starRow(stars))}
+  return `${head(char, (stars >= 5 ? fiveStarTitle(char) : def.title) + starRow(stars))}
     <canvas class="demo" style="--c:${def.color}" aria-hidden="true"></canvas>
     <ul class="traits">${traitList(s)}</ul>
     <dl class="bars" style="--c:${def.color}">${bars(s)}</dl>
-    ${ultLine(def)}`;
+    ${ultLine(def)}${milestones(char, stars)}`;
 }
 
 // Demonstração em laço: parado, ataque, suprema.

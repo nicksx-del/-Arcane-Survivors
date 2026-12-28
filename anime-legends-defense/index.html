@@ -234,17 +234,46 @@ details{margin-top:14px;background:#1f1a38;border-radius:8px;padding:10px 14px}s
 .drop{position:relative;border:3px solid var(--r);border-radius:10px;overflow:hidden;background:#14111f;display:grid;box-shadow:0 0 18px color-mix(in srgb,var(--r) 55%,transparent)}
 .drop .face{width:100%;aspect-ratio:.86;object-fit:cover;object-position:top}
 .drop .rar{position:absolute;right:0;top:6px}.drop b{font:700 18px/1.05 var(--title);padding:7px 8px 0}.drop small{padding:2px 8px 7px;display:flex;align-items:center;gap:4px;color:var(--gold);font-weight:600}.drop em{font-style:normal;color:#62e39a}
-.play .drop{animation:drop .42s ease-out backwards;animation-delay:calc(.75s + var(--i)*.13s)}
-.play .rare-hit{animation-name:drophit;animation-duration:.7s}
+.drop{animation:flip .34s ease-out}
+.drop.down{animation:none;border-color:#4a4468;box-shadow:none;background:repeating-linear-gradient(45deg,#221d3d 0 10px,#2b2552 10px 20px)}
+.drop.down>*{visibility:hidden}
+.drop.tease{border-color:var(--r);box-shadow:0 0 24px var(--r);background:radial-gradient(circle,var(--r),#14111f 75%);animation:tease .6s ease-in infinite alternate}
+.drop .shadow{visibility:visible;position:absolute;inset:8%;width:84%;height:84%;object-fit:contain;filter:brightness(0)}
+#splash{position:fixed;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;cursor:pointer;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--r) 70%,#0d0a1a),#07050f 70%)}
+#splash[hidden]{display:none}
+#splash-face{width:min(360px,70vw,46vh);aspect-ratio:.86;border:4px solid var(--r);border-radius:14px;overflow:hidden;box-shadow:0 0 70px var(--r);animation:drophit .7s ease-out}
+#splash-face .face{width:100%;height:100%;object-fit:cover;object-position:top;transition:filter .45s}
+#splash p{margin:0;font-weight:700;color:var(--r);font-size:18px}#splash h2{font-size:clamp(36px,8vw,64px);text-shadow:0 0 24px var(--r)}#splash #splash-title{color:var(--text)}
+#splash-face{position:relative}#splash .shadow{display:none;position:absolute;inset:5%;width:90%;height:90%;object-fit:contain;filter:brightness(0)}
+#splash.hidden-face #splash-face{background:radial-gradient(circle,var(--r),#14111f 80%)}#splash.hidden-face .face{visibility:hidden}#splash.hidden-face .shadow{display:block}
+#splash.hidden-face :is(p,h2){visibility:hidden}
 .gate{position:absolute;left:50%;top:46%;width:150px;height:150px;translate:-50% -50%;border-radius:50%;border:12px solid var(--top);box-shadow:0 0 60px var(--top),inset 0 0 60px var(--top);opacity:0;pointer-events:none}
 .play .gate{animation:gate .95s ease-in}
 #reveal .row{gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;z-index:1}#reveal .row button{flex:0 1 auto;margin:0}#more:disabled{opacity:.45}
-.play .row{animation:show .3s 2.1s backwards}.play.one .row{animation-delay:1.3s}
-#skip{display:none;position:absolute;right:16px;top:16px}.play #skip{display:block;animation:hide 0s 2.3s forwards}
-#r-rank .rank{font-size:108px;justify-self:center;align-self:center}#r-rank{text-align:center;margin-top:6px}
+.busy #more{visibility:hidden}
+#skip{display:none;position:absolute;right:16px;top:16px;z-index:4}.busy #skip{display:block}
+#r-rank .rank{font-size:168px;justify-self:center;align-self:center;animation:rankin .7s cubic-bezier(.2,1.6,.4,1)}#r-rank{text-align:center;margin:2px 0 -6px}
+.stage>.rank{position:absolute;left:8px;top:4px;font-size:78px;filter:drop-shadow(0 3px 0 #0a0814) drop-shadow(0 0 8px var(--glow)) drop-shadow(0 0 18px var(--glow))}
+.stage>.rank b{background-image:linear-gradient(105deg,#0000 40%,#fff 50%,#0000 60%),linear-gradient(165deg,var(--a) 30%,var(--b) 52%,var(--c));background-size:300% 100%,100% 100%;animation:shine 3s linear infinite}
+@keyframes rankin{from{opacity:0;transform:skewX(-10deg) scale(2.6)}}
+@keyframes shine{from{background-position:100% 0,0 0}to{background-position:0 0,0 0}}
+.goal{color:var(--gold)!important}.goal.done{color:#62e39a!important}
+.daily{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.daily li{display:grid;gap:4px;background:#1f1a38;border:2px solid #3d3663;border-radius:8px;padding:8px 10px}.daily li.done{border-color:#62e39a}
+.daily span{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}.daily .gem{width:13px;height:13px}
+.daily i,.meter{display:block;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--gold) calc(var(--p)*100%),#3d3663 0)}
+.exchange{margin-top:14px;background:#1f1a38;border-radius:8px;padding:12px 14px;display:grid;gap:10px}.exchange h3{font-size:22px}.exchange h3 small{font:400 14px var(--ui);color:var(--muted)}
+.offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}.offers p{margin:0;color:var(--muted)}
+.offer{position:relative;padding:0 0 6px;display:grid;justify-items:center;gap:2px;border:2px solid var(--r);border-radius:8px;overflow:hidden;background:#14111f;color:var(--text)}
+.offer .face{width:100%;aspect-ratio:1.1;object-fit:cover;object-position:top}.offer .rar{position:absolute;right:0;top:5px}.offer small{color:var(--gold);font-weight:600}
+.offer:disabled .face{filter:grayscale(.8) brightness(.55)}.offer:disabled small{color:var(--muted)}
+.milestones{display:grid;gap:2px;margin:8px 0 0;font-size:13px;color:var(--muted)}.milestones .on{color:var(--gold);font-weight:700}
+#r-extra{list-style:none;margin:6px 0 0;padding:0;color:#62e39a;font-weight:700}
+@media(max-width:700px){.daily{grid-template-columns:1fr}.stage>.rank{font-size:64px}#r-rank .rank{font-size:120px}}
 #r-reward{display:flex;align-items:center;gap:12px;text-align:left;background:#2b2452;border:2px solid var(--gold);border-radius:8px;padding:8px;margin-top:10px}#r-reward .face{width:70px;height:84px;object-fit:cover;object-position:top;border-radius:5px}#r-reward b{display:block;font:700 20px var(--title)}
 #result .row{margin-top:12px}
-@keyframes drop{from{opacity:0;transform:translateY(30px) rotateY(80deg)}}
+@keyframes flip{from{transform:rotateY(90deg) scale(1.08);filter:brightness(2)}}
+@keyframes tease{from{transform:scale(1)}to{transform:scale(1.05);filter:brightness(1.35)}}
 @keyframes drophit{0%{opacity:0;transform:scale(1.7)}45%{opacity:1;transform:scale(.95);filter:brightness(2.4)}100%{filter:none}}
 @keyframes gate{0%{opacity:0;transform:scale(.2)}55%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(7)}}
 @keyframes show{from{opacity:0;visibility:hidden}}
@@ -342,14 +371,16 @@ details{margin-top:14px;background:#1f1a38;border-radius:8px;padding:10px 14px}s
 <div class="overlay" id="reveal" hidden>
   <div class="gate"></div>
   <ul id="drops"></ul>
-  <div class="row"><button id="more"></button><button class="big" id="done">Continuar</button></div>
+  <div class="row"><button id="mute"></button><button id="more"></button><button class="big" id="done">Continuar</button></div>
   <button id="skip">Pular</button>
+  <div id="splash" hidden><div id="splash-face"></div><p id="splash-rar"></p><h2 id="splash-name"></h2><p id="splash-title"></p></div>
 </div>
 <div class="overlay" id="result" hidden>
   <div class="sheet">
     <h1 id="r-title"></h1>
     <div id="r-rank"></div>
     <p id="r-text"></p>
+    <ul id="r-extra"></ul>
     <div class="gems" id="r-gems"></div>
     <div id="r-reward" hidden></div>
     <ul id="r-stats"></ul>

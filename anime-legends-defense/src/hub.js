@@ -1,6 +1,7 @@
 // Menu fora da partida: fases, invocação e coleção. As regras ficam em meta.js.
 import { TOWERS, STAGES, ENEMIES } from './data.js';
-import { GACHA, BANNERS, readSave, pool, pull, payout, toggleSquad, unlocked } from './meta.js';
+import { GACHA, BANNERS, MISSIONS, CHALLENGES, CHALLENGE_GEMS, readSave, pool, pull, redeem, buy, forSale, payout, today, toggleSquad, unlocked } from './meta.js';
+import { playReveal, stopReveal } from './reveal.js';
 import { drawBackdrop, RARITY } from './render.js';
 import { ROLES } from './icons.js';
 import { portrait, badge, roleMark, heroSheet, playDemo, starRow, rankBadge, pathList, GEM } from './sheet.js';
@@ -71,8 +72,9 @@ function stagesScreen() {
     const boss = ENEMIES[stage.waves.at(-1).find((q) => ENEMIES[q.enemy].boss).enemy].name;
     const b = el(`<button class="stage" id="stage-${stage.id}" ${open ? '' : 'disabled'} aria-pressed="${stage.id === stageId}">
       <span class="body"><b>${i + 1}. ${stage.name}</b>
+      <small>${open ? `${stage.waves.length} ondas. Chefe: ${boss}. ${stage.rule.name}${!rank && waves ? `. Seu melhor: onda ${waves}` : ''}` : `Vença ${STAGES[i - 1].name} para abrir`}</small>
+      ${open ? `<small class="goal ${save.challenges[stage.id] ? 'done' : ''}">${save.challenges[stage.id] ? '✓ Desafio' : `Desafio +${CHALLENGE_GEMS}`}: ${CHALLENGES[stage.id].text}</small>` : ''}</span>
       ${rank ? rankBadge(rank) : ''}
-      <small>${open ? `${stage.waves.length} ondas. Chefe: ${boss}. ${stage.rule.name}${!rank && waves ? `. Seu melhor: onda ${waves}` : ''}` : `Vença ${STAGES[i - 1].name} para abrir`}</small></span>
       <span class="prize ${rank ? 'got' : ''}"><small>${rank ? 'Obtida' : 'Libera'}</small></span></button>`);
     b.prepend(thumb(stage));
     b.querySelector('.prize').prepend(portrait(stage.reward));
@@ -84,7 +86,12 @@ function stagesScreen() {
   const go = el('<button class="big" id="play">Jogar</button>');
   go.onclick = play;
   bar.append(go);
-  return [grid, bar];
+  const done = save.daily.day === today() ? save.daily.done : {};
+  const daily = el(`<ul class="daily" aria-label="Missões do dia">${MISSIONS.map((m) => {
+    const n = done[m.id] ?? 0;
+    return `<li class="${n >= m.goal ? 'done' : ''}"><b>${m.text}</b><span>${n >= m.goal ? '✓ Feita' : `${n}/${m.goal}`} · ${GEM}${m.gems}</span><i style="--p:${n / m.goal}"></i></li>`;
+  }).join('')}</ul>`);
+  return [daily, grid, bar];
 }
 const play = () => dispatchEvent(new CustomEvent('ald:play', { detail: stageId }));
 
@@ -104,7 +111,8 @@ function summonScreen() {
     <div class="info"><h2>${banner.name}</h2>
       <p>${banner.featured.length ? `Metade das vezes que sair a raridade deles, vem um destes:` : 'Todos os heróis de invocação, sem destaque. É daqui que sai qualquer Secreto.'}</p>
       <ul class="feat">${banner.featured.map((c) => `<li>${badge(TOWERS[c].rarity)}${TOWERS[c].name}<small>${TOWERS[c].job[0]}</small></li>`).join('')}</ul>
-      <dl class="pity"><dt>Lendário garantido em</dt><dd>${GACHA.pityLegendary - save.pity.legendary}</dd><dt>Mítico garantido em</dt><dd>${GACHA.pityMythic - save.pity.mythic}</dd></dl>
+      <dl class="pity"><dt>Lendário garantido em</dt><dd>${GACHA.pityLegendary - save.pity.legendary}</dd><dt>Mítico garantido em</dt><dd>${GACHA.pityMythic - save.pity.mythic}</dd><dt>Secreto garantido em</dt><dd>${GACHA.pitySecret - save.pity.secret}</dd>
+      ${banner.featured.filter((c) => save.guaranteed[TOWERS[c].rarity]).length ? `<dt class="next">Próximo ${[...new Set(banner.featured.map((c) => TOWERS[c].rarity).filter((r) => save.guaranteed[r]))].map((r) => RARITY[r].name).join(' e ')} é do destaque</dt><dd></dd>` : ''}</dl>
       <div class="pulls"></div></div></section>`);
   art.forEach((c, i) => {
     const img = portrait(c);
@@ -120,11 +128,41 @@ function summonScreen() {
   const pc = (v) => `${(v * 100).toLocaleString('pt-BR')}%`;
   const more = el(`<details><summary>Chances, garantias e histórico</summary><div class="odds">
     <table><thead><tr><th>Raridade</th><th>Chance</th><th>Heróis</th></tr></thead><tbody>${Object.entries(GACHA.rates).reverse().map(([r, v]) => `<tr><td>${badge(r)} ${RARITY[r].name}</td><td>${pc(v)}</td><td>${pool(r).map((c) => (r === 'secret' && !Object.hasOwn(save.owned, c) ? '???' : TOWERS[c].name)).join(', ')}</td></tr>`).join('')}</tbody></table>
-    <p>Invocar 10 garante um Épico ou melhor. As garantias valem para todos os portais juntos. Repetido vira estrela (+5% de dano, até ${GACHA.maxStars}); depois disso devolve cristais. Cristais só se ganham jogando.</p>
+    <p>Invocar 10 garante um Épico ou melhor. As garantias valem para todos os portais juntos. Repetido vira estrela (+5% de dano, até ${GACHA.maxStars}) e fragmentos; depois da última estrela, fragmentos em dobro. Se o destaque não vier no 50/50, o próximo da mesma raridade é ele. Cristais só se ganham jogando.</p>
     <p class="log">${save.history.length ? `Últimas: ${save.history.slice(0, 20).map((c) => `<span style="color:${RARITY[TOWERS[c].rarity].color}">${TOWERS[c].name}</span>`).join(', ')}` : 'Você ainda não invocou ninguém.'}</p></div></details>`);
   const test = el(`<label class="toggle"><input type="checkbox" id="infgems" ${save.infinite ? 'checked' : ''}> Cristais infinitos (teste)</label>`);
   test.firstElementChild.onchange = (e) => { save.infinite = e.target.checked; persist(); render(); };
-  return [tabs, box, test, more];
+  return [tabs, box, test, ...(banner.featured.length ? [pickPanel(banner)] : []), shopPanel(), more];
+}
+
+function pickPanel(banner) {
+  const box = el(`<section class="exchange"><h3>Escolha com pontos <small>${save.points}/${GACHA.pickCost}. Cada invocação dá 1.</small></h3><i class="meter" style="--p:${Math.min(1, save.points / GACHA.pickCost)}"></i><div class="offers"></div></section>`);
+  for (const char of banner.featured) box.lastElementChild.append(offer(char, 'Escolher', save.points < GACHA.pickCost, () => redeem(save, banner.id, char)));
+  return box;
+}
+
+function shopPanel() {
+  const list = forSale(save);
+  const box = el(`<section class="exchange"><h3>Loja de fragmentos <small>Você tem ${save.frags}. Vêm dos repetidos.</small></h3><div class="offers">${list.length ? '' : '<p>Você já tem todos os heróis à venda.</p>'}</div></section>`);
+  for (const char of list) {
+    const price = GACHA.price[TOWERS[char].rarity];
+    box.lastElementChild.append(offer(char, `${price} fragmentos`, save.frags < price, () => buy(save, char)));
+  }
+  return box;
+}
+
+function offer(char, label, off, take) {
+  const def = TOWERS[char];
+  const b = el(`<button class="offer" id="offer-${char}" style="--r:${RARITY[def.rarity].color}" ${off ? 'disabled' : ''}>${badge(def.rarity)}<b>${def.name}</b><small>${label}</small></button>`);
+  b.prepend(portrait(char));
+  b.onclick = () => {
+    const r = take();
+    if (!r.ok) { note = r.error; render(); return; }
+    persist();
+    render();
+    showDrops(r.results);
+  };
+  return b;
 }
 
 function summon(n) {
@@ -132,24 +170,30 @@ function summon(n) {
   if (!r.ok) { note = `${r.error} Vença ondas e fases para ganhar mais.`; render(); return; }
   persist();
   render();
+  showDrops(r.results, n);
+}
+
+// n: quantas invocações repetir no botão; sem n, o herói veio de troca.
+function showDrops(results, n) {
   const rank = Object.keys(GACHA.rates);
-  const top = r.results.map((q) => TOWERS[q.char].rarity).sort((a, b) => rank.indexOf(b) - rank.indexOf(a))[0];
+  const top = results.map((q) => TOWERS[q.char].rarity).sort((a, b) => rank.indexOf(b) - rank.indexOf(a))[0];
   const box = $('reveal');
   box.style.setProperty('--top', RARITY[top].color);
-  box.classList.toggle('one', n === 1);
-  $('drops').replaceChildren(...r.results.map((q, i) => {
+  box.classList.toggle('one', results.length === 1);
+  $('drops').replaceChildren(...results.map((q) => {
     const def = TOWERS[q.char];
-    const li = el(`<li class="drop ${rank.indexOf(def.rarity) >= 2 ? 'rare-hit' : ''}" style="--r:${RARITY[def.rarity].color};--i:${i}">${badge(def.rarity)}<b>${def.name}</b><small>${q.isNew ? '<em>Novo</em>' : q.refund ? `${GEM}+${q.refund}` : `Estrela ${q.stars}`}</small></li>`);
+    const li = el(`<li class="drop" style="--r:${RARITY[def.rarity].color}">${badge(def.rarity)}<b>${def.name}</b><small>${q.isNew ? '<em>Novo</em>' : `${q.stars}★ +${q.frags} frag.`}</small></li>`);
     li.prepend(portrait(q.char));
     return li;
   }));
-  $('more').textContent = `Invocar ${n} de novo`;
-  $('more').disabled = !save.infinite && save.gems < (n === 10 ? GACHA.cost10 : GACHA.cost);
-  $('more').onclick = () => summon(n);
+  $('more').hidden = !n;
+  if (n) {
+    $('more').textContent = `Invocar ${n} de novo`;
+    $('more').disabled = !save.infinite && save.gems < (n === 10 ? GACHA.cost10 : GACHA.cost);
+    $('more').onclick = () => summon(n);
+  }
   box.hidden = false;
-  box.classList.remove('play');
-  void box.offsetWidth; // reinicia a animação
-  box.classList.add('play');
+  playReveal(results);
   $('done').focus();
 }
 
@@ -236,5 +280,5 @@ function loop(now) {
 }
 
 for (const b of $('tabs').children) b.onclick = () => show(b.dataset.tab);
-$('done').onclick = () => { $('reveal').hidden = true; };
-$('skip').onclick = () => { $('reveal').classList.remove('play'); };
+$('done').onclick = () => { stopReveal(); $('reveal').hidden = true; };
+$('skip').onclick = stopReveal;

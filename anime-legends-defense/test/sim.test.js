@@ -420,3 +420,16 @@ test('dinheiro infinito compra e melhora sem gastar ouro', () => {
   assert.ok(command(g, { type: 'upgrade', id: g.towers[0].id, path: 0 }).ok);
   assert.equal(g.gold, 0);
 });
+
+test('3 estrelas: a suprema carrega 25% mais rápido', () => {
+  const charge = (stars) => {
+    const g = createGame({ seed: 1, squad: ['kaito'], stars: { kaito: stars } });
+    command(g, { type: 'place', char: 'kaito', x: 120, y: 170 });
+    g.phase = 'wave';
+    g.queue = [{ enemy: 'rastejante', at: 999 }];
+    spawnEnemy(g, 'rastejante', { dist: 10 });
+    step(g, 1);
+    return g.towers[0].charge;
+  };
+  assert.ok(Math.abs(charge(3) / charge(2) - 1.25) < 1e-9);
+});

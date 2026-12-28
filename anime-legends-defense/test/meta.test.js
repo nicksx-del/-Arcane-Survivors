@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GACHA, BANNERS, RANKS, rankOf, newSave, readSave, pool, pull, payout, toggleSquad, unlocked } from '../src/meta.js';
+import { GACHA, BANNERS, RANKS, rankOf, MISSIONS, newSave, readSave, pool, pull, payout, toggleSquad, unlocked } from '../src/meta.js';
 import { TOWERS, STAGES, CONFIG } from '../src/data.js';
 
 const high = () => 0.999; // sorteio fixo no fim da tabela não serve: cada teste escolhe o seu
@@ -29,7 +29,7 @@ test('invocar cobra o preço certo, entrega o herói e registra no histórico', 
   s.gems = GACHA.cost10;
   const r = pull(s, novos, 10, seq(5));
   assert.equal(r.results.length, 10);
-  assert.equal(s.gems, r.results.reduce((a, q) => a + q.refund, 0));
+  assert.equal(s.gems, 50); // só a missão diária de 10 invocações
   assert.equal(s.history.length, 11);
   for (const q of r.results) assert.ok(Object.hasOwn(s.owned, q.char));
 });
@@ -66,12 +66,12 @@ test('a frequência real bate com as chances anunciadas e o destaque sai em meta
     count[rarity] = (count[rarity] ?? 0) + 1;
     if (rarity === 'mythic' && BANNERS[0].featured.includes(char)) featured += 1;
   }
-  assert.ok(Math.abs(count.secret / total - GACHA.rates.secret) < 0.002);
+  assert.ok(count.secret / total >= GACHA.rates.secret && count.secret / total < 0.012); // a garantia em 200 sobe a taxa real
   assert.ok(count.legendary / total >= GACHA.rates.legendary - 0.01);
   assert.ok(featured / count.mythic > 0.5, 'destaque ao menos em metade');
 });
 
-test('repetido vira estrela até o limite; depois devolve cristais', () => {
+test('repetido vira estrela até o limite; depois fragmentos em dobro', () => {
   const s = rich();
   const seen = [];
   for (let i = 0; i < 40; i++) seen.push(pull(s, 'geral', 1, () => 0).results[0]);
@@ -79,7 +79,7 @@ test('repetido vira estrela até o limite; depois devolve cristais', () => {
   assert.equal(ren[0].isNew, true);
   assert.equal(ren[1].stars, 1);
   assert.equal(s.owned[seen[0].char], GACHA.maxStars);
-  assert.ok(ren.at(-1).refund > 0);
+  assert.equal(ren.at(-1).frags, 2 * GACHA.frags[TOWERS[ren[0].char].rarity]);
 });
 
 test('recompensa: primeira vitória libera a torre e a próxima fase; a nota só paga o que melhorar', () => {
@@ -94,7 +94,7 @@ test('recompensa: primeira vitória libera a torre e a próxima fase; a nota só
   assert.equal(unlocked(s, second.id), true);
   const b = payout(s, first.id, { won: true, waves: 15, core: CONFIG.core });
   assert.equal(b.reward, null);
-  assert.equal(b.gems, 15 * GACHA.perWave);
+  assert.equal(b.gems, 15 * GACHA.perWave + MISSIONS[0].gems); // 30 ondas no dia cumprem a missão
   assert.ok(a.gems > b.gems);
 });
 

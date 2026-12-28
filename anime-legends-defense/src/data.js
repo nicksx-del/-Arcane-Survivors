@@ -18,6 +18,7 @@ export const CONFIG = {
   chain: { radius: 80, power: 0.25 }, // O Vazio: parte da vida máxima de quem morreu
   rampMax: 10, // golpes seguidos que ainda somam dano
   starDamage: 0.05, // por estrela de repetido
+  starUlt: 0.25, // 3 estrelas: a suprema carrega mais rápido
 };
 
 export const LIMITS = { rate: 4, critChance: 0.75, critDamage: 3, armorPen: 0.8, range: 420, cdr: 0.4, statusChance: 1 };

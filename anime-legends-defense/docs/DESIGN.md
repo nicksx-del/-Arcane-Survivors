@@ -90,3 +90,6 @@ Equipamentos e passivas usam o mesmo `Effect`, para mudar comportamento e não s
 - Cada fase tem uma regra (santuários, nevasca, erupções, névoa, ventania, fenda) e um minichefe na metade, com um único truque (invoca, escudo, grito, invisível, voa ou se divide).
 - Rotas longas com voltas e cruzamentos (cantos arredondados em `stages.js`); voadores usam atalhos próprios (`air`). Menu de pausa: opção "Dinheiro infinito" (ouro da partida; a partida continua valendo cristais).
 - Nota da fase de F a SSS pela vida restante do núcleo (`rankOf` em `meta.js`); estrelas seguem só para heróis repetidos.
+- Invocação: Raro 30%, Épico 47,5%, Lendário 20%, Mítico 2%, Secreto 0,5%. Lendário garantido em 10, Mítico em 90, Secreto em 200. Perdeu o 50/50 do destaque, o próximo da mesma raridade é ele.
+- Cada invocação dá 1 ponto (150 = escolher um herói do destaque). Repetido dá estrela e fragmentos; a loja vende quem falta, menos Secretos. 3★ carrega a suprema 25% mais rápido; 5★ dá aura e título.
+- Missões diárias (data local do aparelho, sem servidor) e um desafio de função por fase (+200, uma vez).

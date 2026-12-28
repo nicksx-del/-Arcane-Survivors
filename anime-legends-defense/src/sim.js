@@ -305,7 +305,7 @@ function cloneStep(g, c, dt) {
 function towerStep(g, t, dt) {
   if (g.phase === 'wave' && g.enemies.length) {
     const { cdr } = computeStats(g, t);
-    t.charge = Math.min(1, t.charge + (dt * (1 + auras(g, t).auraCharge)) / (TOWERS[t.char].ult.cooldown * (1 - cdr)));
+    t.charge = Math.min(1, t.charge + (dt * (1 + auras(g, t).auraCharge) * ((g.stars[t.char] ?? 0) >= 3 ? 1 + CONFIG.starUlt : 1)) / (TOWERS[t.char].ult.cooldown * (1 - cdr)));
   }
   if (t.stun > 0) {
     t.stun -= dt;

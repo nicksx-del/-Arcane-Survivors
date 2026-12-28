@@ -1,4 +1,5 @@
 // HUD, entrada e laço principal. Toda ação do jogador passa por command().
+import { CHALLENGES } from './meta.js';
 import { createGame, stageOf, command, step, canPlace, upgradeCost, upgradeBlock, sellValue } from './sim.js';
 import { computeStats, ruleOf, surge } from './combat.js';
 const ELEMENT = { fire: 'Fogo', shadow: 'Sombra', ice: 'Gelo', light: 'Luz' };
@@ -197,12 +198,13 @@ const wavesWon = () => (g.phase === 'won' || g.phase === 'build' ? g.wave : g.wa
 function showResult() {
   const won = g.phase === 'won';
   const stage = stageOf(g);
-  const { gems, rank, reward } = finish(g, { won, waves: wavesWon(), core: g.core });
+  const { gems, rank, reward, challenge, missions = [] } = finish(g, { won, waves: wavesWon(), core: g.core, squad: g.squad, team: g.towers.map((t) => t.char) });
   const next = won ? STAGES[STAGES.indexOf(stage) + 1] : null;
   $('r-title').textContent = won ? 'Vitória' : 'O núcleo caiu';
   $('r-rank').innerHTML = rankBadge(rank);
   $('r-text').textContent = won ? `${stage.name}. Núcleo restante: ${g.core}/${CONFIG.core}.` : `${stage.name}, onda ${g.wave} de ${stage.waves.length}. ${waveTip(g.wave) || 'Ajuste o esquadrão e tente de novo.'}`;
   $('r-gems').innerHTML = `${GEM}+${gems}`;
+  $('r-extra').innerHTML = [challenge && `Desafio cumprido: ${CHALLENGES[stage.id].text}`, ...missions.map((m) => `Missão do dia: ${m}`)].filter(Boolean).map((t) => `<li>${t}</li>`).join('');
   $('r-reward').hidden = !reward;
   if (reward) {
     $('r-reward').innerHTML = `<span><small>Nova torre liberada</small><b>${TOWERS[reward].name}</b>Coloque no esquadrão em Heróis.</span>`;

@@ -442,6 +442,12 @@ export function draw(c, g, view, dt, now) {
     const push = attacking ? (beat < 0.2 ? beat / 0.2 : (1 - beat) / 0.8) : target && t.cooldown > 0 && t.cooldown < 0.12 ? -0.5 * (1 - t.cooldown / 0.12) : 0;
     if (target) facing.set(t.id, target.x < t.x);
     const casting = t.formUntil > g.time || fx.isCasting(t.id);
+    if ((g.stars[t.char] ?? 0) >= 5) {
+      // aura de 5 estrelas: anel dourado girando aos pés
+      const spin = now * 1.6;
+      oval(c, t.x, t.y + 17, 27, 12, '#ffd66b44');
+      for (let i = 0; i < 6; i++) circle(c, t.x + Math.cos(spin + i) * 27, t.y + 17 + Math.sin(spin + i) * 12, 2.2, '#fff3c4');
+    }
     if (t.formUntil > g.time) fx.aura(c, t.x, t.y, def.color, now);
     else if (t.eclipse > g.time) {
       fx.aura(c, t.x, t.y, TOWERS.despertar.color, now);

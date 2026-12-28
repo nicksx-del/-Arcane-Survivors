@@ -1,6 +1,6 @@
 # Anime Legends Defense (protótipo)
 
-Tower defense anime no universo ECLIPSE. 6 fases, cada uma com regra própria, minichefe e chefe, 28 heróis e torres, 10 categorias de inimigo, invocação com cristais ganhos jogando, coleção e esquadrão de 6. O progresso fica no navegador (`localStorage`).
+Tower defense anime no universo ECLIPSE. 6 fases, cada uma com regra própria, minichefe e chefe, 28 heróis e torres, 10 categorias de inimigo, invocação com cristais ganhos jogando, loja de fragmentos, missões diárias, desafios por fase, coleção e esquadrão de 6. O progresso fica no navegador (`localStorage`).
 
 ```
 npm start     # http://localhost:8080 (módulos ES não abrem via file://)
