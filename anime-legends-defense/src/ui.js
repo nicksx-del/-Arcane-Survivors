@@ -220,7 +220,7 @@ function showResult() {
 
 function hud() {
   $('core').textContent = `${g.core}/${CONFIG.core}`;
-  $('gold').textContent = g.gold;
+  $('gold').textContent = g.infinite ? '∞' : g.gold;
   $('wave').textContent = `${g.wave}/${stageOf(g).waves.length}`;
   $('corebar').style.width = `${(g.core / CONFIG.core) * 100}%`;
   if (g.core < shown.core) pulse($('core').parentElement, 'hurt');
@@ -231,14 +231,14 @@ function hud() {
     const card = $(`card-${char}`);
     const copies = g.towers.filter((t) => t.char === char).length;
     const full = copies >= CONFIG.maxCopies;
-    const missing = TOWERS[char].cost - g.gold;
+    const missing = g.infinite ? 0 : TOWERS[char].cost - g.gold;
     const state = full ? 'No limite' : missing > 0 ? `Faltam ${missing}` : copies ? `${copies} de ${CONFIG.maxCopies}` : '';
     const label = card.querySelector('.state');
     if (label.textContent !== state) label.textContent = state;
     card.classList.toggle('poor', full || missing > 0);
     card.classList.toggle('active', view.placing === char);
     card.setAttribute('aria-pressed', view.placing === char);
-    card.style.setProperty('--have', full ? 0 : Math.min(1, g.gold / TOWERS[char].cost));
+    card.style.setProperty('--have', full ? 0 : g.infinite ? 1 : Math.min(1, g.gold / TOWERS[char].cost));
     [...card.querySelectorAll('.pips i')].forEach((pip, n) => pip.classList.toggle('on', n < copies));
   }
   $('start').disabled = g.phase !== 'build';
@@ -270,7 +270,7 @@ function hud() {
     else if (preview) buildPreview(preview);
   }
   if (preview) {
-    const missing = TOWERS[preview].cost - g.gold;
+    const missing = g.infinite ? 0 : TOWERS[preview].cost - g.gold;
     const full = g.towers.filter((q) => q.char === preview).length >= CONFIG.maxCopies;
     const text = full ? `Limite de ${CONFIG.maxCopies} em campo` : missing > 0 ? `Faltam ${missing} de ouro` : 'Toque no mapa para posicionar';
     if ($('buy').textContent !== text) $('buy').textContent = text;
@@ -281,7 +281,7 @@ function hud() {
     for (const [id, html] of [['stats', bars(s)], ['traits', traitList(s)], ['total', `Crítico ${pct(s.critChance)}. Dano causado: ${Math.round(t.damageDone)}`]]) {
       if (shown[id] !== html || !$(id).firstChild) { shown[id] = html; $(id).innerHTML = html; }
     }
-    for (const b of $('panel').querySelectorAll('button.up')) b.disabled = g.gold < upgradeCost(t, Number(b.dataset.path));
+    for (const b of $('panel').querySelectorAll('button.up')) b.disabled = !g.infinite && g.gold < upgradeCost(t, Number(b.dataset.path));
     $('move').disabled = g.phase !== 'build';
   }
 
@@ -346,6 +346,7 @@ $('pause').onclick = () => { paused = !paused; };
 $('speed').onclick = () => { speed = (speed % 3) + 1; };
 $('numbers').onchange = (e) => { view.showNumbers = e.target.checked; };
 $('softfx').onchange = (e) => { view.softFx = e.target.checked; };
+$('infinite').onchange = (e) => { g.infinite = e.target.checked; };
 
 function startStage(stage) {
   g = createGame({ stage, squad: [...save.squad], stars: { ...save.owned } });
@@ -356,6 +357,7 @@ function begin() {
   panelKey = ultKey = waveKey = '';
   delete shown.core;
   delete shown.gold;
+  g.infinite = $('infinite').checked;
   ended = paused = false;
   started = true;
   acc = 0;

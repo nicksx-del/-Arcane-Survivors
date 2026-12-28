@@ -88,3 +88,4 @@ Equipamentos e passivas usam o mesmo `Effect`, para mudar comportamento e não s
 - Auras não acumulam. Até 2 cópias por personagem. Lacaios invocados não dão ouro.
 - Voadores seguem a rota tracejada; Kaito e Ryuji não os alcançam.
 - Cada fase tem uma regra (santuários, nevasca, erupções, névoa, ventania, fenda) e um minichefe na metade, com um único truque (invoca, escudo, grito, invisível, voa ou se divide).
+- Rotas longas com voltas e cruzamentos (cantos arredondados em `stages.js`); voadores usam atalhos próprios (`air`). Menu de pausa: opção "Dinheiro infinito" (ouro da partida; a partida continua valendo cristais).

@@ -1,7 +1,7 @@
 // Atributos, alvo, dano e status. Funções puras sobre o estado; sem DOM.
 import { CONFIG, LIMITS, TOWERS, ENEMIES, STAGES } from './data.js';
 
-function measure(points) {
+export function measure(points) {
   const seg = [];
   let length = 0;
   for (let i = 1; i < points.length; i++) {

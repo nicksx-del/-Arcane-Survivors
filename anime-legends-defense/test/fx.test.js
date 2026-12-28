@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ATTACKS, SHOT_NAMES } from '../src/fx.js';
 import { TOWERS } from '../src/data.js';
+import './classic-map.js';
 import { createGame, command, step, spawnEnemy } from '../src/sim.js';
 
 test('todo herói tem um ataque desenhado que combina com o tipo de golpe', () => {

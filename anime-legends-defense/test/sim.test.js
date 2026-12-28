@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './classic-map.js';
 import { createGame, command, step, spawnEnemy, canPlace } from '../src/sim.js';
 import { computeStats, pickTarget, dealDamage, targetable, applyStatus } from '../src/combat.js';
 import { CONFIG, TOWERS, ENEMIES, STAGES, LIMITS, PRIORITIES } from '../src/data.js';
@@ -408,4 +409,14 @@ test('silêncio bloqueia cura e invocação; empurrão recua inimigos, menos che
   assert.ok(regen.hp <= hp);
   assert.equal(g.enemies.length, n);
   assert.ok(summoner.status.silence > 0);
+});
+
+test('dinheiro infinito compra e melhora sem gastar ouro', () => {
+  const g = createGame({ seed: 1, squad: ['kaito'] });
+  g.gold = 0;
+  assert.equal(command(g, { type: 'place', char: 'kaito', x: 120, y: 170 }).ok, false);
+  g.infinite = true;
+  assert.ok(command(g, { type: 'place', char: 'kaito', x: 120, y: 170 }).ok);
+  assert.ok(command(g, { type: 'upgrade', id: g.towers[0].id, path: 0 }).ok);
+  assert.equal(g.gold, 0);
 });

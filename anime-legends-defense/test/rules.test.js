@@ -30,16 +30,16 @@ test('santuário fortalece só quem está em cima', () => {
   const [x, y] = stage('verde').rule.spots[0];
   const [g, t] = field('verde', 'kaito', [x, y]);
   const on = computeStats(g, t);
-  t.x += 200;
+  t.y += 200;
   assert.ok(on.damage > computeStats(g, t).damage && on.range > computeStats(g, t).range);
 });
 
 test('nevasca deixa lento, menos quem tem um herói de fogo por perto', () => {
-  const [g, t] = field('gelo', 'kaito', [285, 270]);
+  const [g, t] = field('gelo', 'kaito', [195, 200]);
   const calm = computeStats(g, t).rate;
   g.waveTime = stage('gelo').rule.every - 1;
   assert.ok(computeStats(g, t).rate < calm);
-  assert.ok(command(g, { type: 'place', char: 'ryuji', x: 285, y: 330 }).ok);
+  assert.ok(command(g, { type: 'place', char: 'ryuji', x: 195, y: 140 }).ok);
   assert.equal(computeStats(g, t).rate, calm);
 });
 
@@ -61,7 +61,7 @@ test('erupção avisa antes e atordoa quem fica na área', () => {
 });
 
 test('ventania acelera só os voadores', () => {
-  const [g] = field('templo', 'kaito', [120, 300]);
+  const [g] = field('templo', 'kaito', [230, 220]);
   const [bird, foot] = [spawnEnemy(g, 'alado'), spawnEnemy(g, 'rastejante')];
   run(g, 1);
   assert.ok(bird.dist > ENEMIES.alado.speed * 1.1);
@@ -69,7 +69,7 @@ test('ventania acelera só os voadores', () => {
 });
 
 test('fenda: o elemento fortalecido muda a cada onda', () => {
-  const [g] = field('caos', 'kaito', [100, 270]);
+  const [g] = field('caos', 'kaito', [470, 150]);
   const { elements, bonus } = stage('caos').rule;
   for (const element of elements) assert.ok(Object.values(TOWERS).some((d) => d.stats.element === element), element);
   assert.notEqual(surge(g), ((g.wave = 2), surge(g)));
@@ -79,12 +79,12 @@ test('fenda: o elemento fortalecido muda a cada onda', () => {
 });
 
 test('minichefes: escudo, grito e divisão funcionam', () => {
-  const [g, t] = field('verde', 'kaito', [320, 250]);
+  const [g, t] = field('verde', 'kaito', [200, 150]);
   t.cooldown = 1e9;
   const guard = spawnEnemy(g, 'escudeiro');
   run(g, ENEMIES.escudeiro.shield.every + 0.2);
   assert.ok(guard.shield > 0);
-  const knight = spawnEnemy(g, 'cavaleiro', { dist: 200 });
+  const knight = spawnEnemy(g, 'cavaleiro', { dist: 120 });
   run(g, ENEMIES.cavaleiro.roar.every + ENEMIES.cavaleiro.roar.cast + 0.2);
   assert.ok(t.stun > 0 && !knight.dead);
   const core = spawnEnemy(g, 'sentinela');

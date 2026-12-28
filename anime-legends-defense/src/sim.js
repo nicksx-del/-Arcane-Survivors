@@ -73,6 +73,14 @@ export function spawnEnemy(g, type, { dist = 0, summoned = false } = {}) {
 const fail = (error) => ({ ok: false, error });
 const OK = { ok: true };
 
+// "Dinheiro infinito" (menu de pausa): compra sem gastar.
+function pay(g, cost) {
+  if (g.infinite) return true;
+  if (g.gold < cost) return false;
+  g.gold -= cost;
+  return true;
+}
+
 const COMMANDS = {
   place(g, { char, x, y }) {
     if (!Object.hasOwn(TOWERS, char)) return fail('Personagem desconhecido.');
@@ -80,8 +88,7 @@ const COMMANDS = {
     if (g.towers.filter((t) => t.char === char).length >= CONFIG.maxCopies) return fail(`Limite de ${CONFIG.maxCopies} cópias.`);
     if (!canPlace(g, x, y)) return fail('Posição inválida.');
     const { cost } = TOWERS[char];
-    if (g.gold < cost) return fail('Ouro insuficiente.');
-    g.gold -= cost;
+    if (!pay(g, cost)) return fail('Ouro insuficiente.');
     g.towers.push({ id: g.nextId++, char, x, y, paths: [0, 0, 0], focus: null, priority: 'first', cooldown: 0, charge: 0, stun: 0, formUntil: 0, shots: 0, damageDone: 0, invested: cost });
     return OK;
   },
@@ -107,8 +114,7 @@ const COMMANDS = {
     const block = upgradeBlock(t, path);
     if (block) return fail(block);
     const cost = upgradeCost(t, path);
-    if (g.gold < cost) return fail('Ouro insuficiente.');
-    g.gold -= cost;
+    if (!pay(g, cost)) return fail('Ouro insuficiente.');
     t.invested += cost;
     t.paths[path] += 1;
     return OK;

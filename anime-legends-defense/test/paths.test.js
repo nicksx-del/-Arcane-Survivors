@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './classic-map.js';
 import { createGame, command, step, spawnEnemy, upgradeCost, upgradeBlock } from '../src/sim.js';
 import { computeStats, dealDamage, applyStatus } from '../src/combat.js';
 import { TOWERS, PATHS, CONFIG, ENEMIES } from '../src/data.js';
