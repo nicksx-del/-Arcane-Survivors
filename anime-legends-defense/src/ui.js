@@ -2,8 +2,9 @@
 import { createGame, command, step, canPlace, upgradeCost, sellValue } from './sim.js';
 import { computeStats } from './combat.js';
 import { TOWERS, ENEMIES, WAVES, WAVE_HINTS, CONFIG, PRIORITIES, MAP } from './data.js';
-import { draw, drawHero, drawEnemy, resetEffects, RARITY } from './render.js';
+import { draw, drawEnemy, resetEffects, RARITY } from './render.js';
 import { ICONS } from './icons.js';
+import { faceUrl } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('map');
@@ -97,13 +98,13 @@ function showBest() {
   $('best').textContent = best ? `Seu recorde: ${best.won ? 'vitória' : `onda ${best.wave}`} · núcleo ${best.core}` : '';
 }
 
-function portrait(char, size) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size * 2;
-  c.style.width = c.style.height = `${size}px`;
-  // busto: cabeça e ombros preenchem o retrato
-  drawHero(c.getContext('2d'), char, size, size * 1.55, (size * 2) / 46);
-  return c;
+function portrait(char) {
+  const img = new Image();
+  img.className = 'face';
+  img.alt = '';
+  img.draggable = false;
+  img.src = faceUrl(char);
+  return img;
 }
 const badge = (r) => `<span class="rar" style="--r:${RARITY[r].color}" role="img" aria-label="${RARITY[r].name}">${RARITY[r].short}</span>`;
 
@@ -126,14 +127,14 @@ CHARS.forEach((char, i) => {
   b.style.setProperty('--c', def.color);
   b.style.setProperty('--r', RARITY[def.rarity].color);
   b.title = `${def.name}, ${RARITY[def.rarity].name} (tecla ${i + 1})\n${def.classes.join(' e ')}\n${def.passive}`;
-  b.append(portrait(char, 72));
-  b.insertAdjacentHTML('beforeend', `${badge(def.rarity)}<span class="n">${def.name.split(' ')[0]}</span><span class="p">${ICONS.gold}${def.cost}</span><span class="state"></span>`);
+  b.append(portrait(char));
+  b.insertAdjacentHTML('beforeend', `${badge(def.rarity)}<span class="n">${def.name}</span><span class="p">${ICONS.gold}${def.cost}</span><span class="state"></span>`);
   b.onclick = () => {
     choose(char);
     if (b.classList.contains('poor')) pulse(b, 'shake');
   };
   $('squad').append(b);
-  $('lineup').append(portrait(char, 62));
+  $('lineup').append(portrait(char));
 });
 
 function buildPanel(t) {
@@ -153,7 +154,7 @@ function buildPanel(t) {
     <div id="ups">${options.map(([branch, u]) => `<button class="up" data-branch="${branch ?? ''}"><b>${u.name} <em>${ICONS.gold}${cost}</em></b><span>${u.desc}</span></button>`).join('') || '<p class="hint">Nível máximo.</p>'}</div>
     <p class="ultline">${ICONS[def.ult.kind]}<span><b>${def.ult.name}</b> ${def.ult.desc}</span></p>
     <div class="row"><button id="move">Reposicionar</button><button id="sell" class="danger">Vender (+${sellValue(t)})</button></div>`;
-  $('face').append(portrait(t.char, 52));
+  $('face').append(portrait(t.char));
   $('close').onclick = () => { view.selected = null; };
   $('prio').value = t.priority;
   $('prio').onchange = (e) => act({ type: 'priority', id: t.id, value: e.target.value });
@@ -185,7 +186,7 @@ function buildUlts() {
     b.className = 'ult';
     b.dataset.id = t.id;
     b.style.setProperty('--c', def.color);
-    b.title = `${def.ult.name} (${def.name.split(' ')[0]}): ${def.ult.desc}`;
+    b.title = `${def.ult.name} (${def.name}): ${def.ult.desc}`;
     const key = ULT_KEYS[g.towers.indexOf(t)] ?? '';
     b.innerHTML = `<span class="sigil"><span>${ICONS[def.ult.kind]}</span></span><kbd>${key.toUpperCase()}</kbd><span class="cd"></span>`;
     b.onclick = () => {
@@ -373,7 +374,7 @@ function frame(now) {
 // preserva a partida quando a página é republicada no claude.ai
 window.claude?.hot?.snapshot(() => ({ g, started }));
 const boot = (data) => {
-  if (data?.g?.towers) { g = data.g; started = data.started; $('menu').hidden = started; }
+  if (data?.g?.towers?.every((t) => Object.hasOwn(TOWERS, t.char))) { g = data.g; started = data.started; $('menu').hidden = started; }
   showBest();
   fit();
   requestAnimationFrame(frame);

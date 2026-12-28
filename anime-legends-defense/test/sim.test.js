@@ -25,8 +25,8 @@ function fighting(g) {
   g.wave = 1;
 }
 
-test('conteúdo mínimo da etapa 1: 5 personagens, 10 categorias de inimigo, chefe na última onda', () => {
-  assert.equal(Object.keys(TOWERS).length, 5);
+test('conteúdo mínimo da etapa 1: 6 personagens, 10 categorias de inimigo, chefe na última onda', () => {
+  assert.equal(Object.keys(TOWERS).length, 6);
   const categories = new Set(Object.values(ENEMIES).map((e) => e.category).filter((c) => c !== 'boss' && c !== 'child'));
   assert.equal(categories.size, 10);
   assert.ok(WAVES.at(-1).some((grp) => ENEMIES[grp.enemy].category === 'boss'));
@@ -38,18 +38,18 @@ test('posicionamento: rejeita caminho, sobreposição, fora do mapa, falta de ou
   const g = game();
   assert.equal(canPlace(g, 100, 100), false);
   assert.equal(canPlace(g, 5, 5), false);
-  place(g, 'lyra');
-  assert.equal(command(g, { type: 'place', char: 'kael', x: 130, y: 175 }).ok, false);
-  place(g, 'lyra', [120, 250]);
-  assert.equal(command(g, { type: 'place', char: 'lyra', x: 350, y: 250 }).ok, false);
+  place(g, 'lilith');
+  assert.equal(command(g, { type: 'place', char: 'kaito', x: 130, y: 175 }).ok, false);
+  place(g, 'lilith', [120, 250]);
+  assert.equal(command(g, { type: 'place', char: 'lilith', x: 350, y: 250 }).ok, false);
   const poor = game(10);
-  assert.equal(command(poor, { type: 'place', char: 'lyra', x: 120, y: 170 }).ok, false);
+  assert.equal(command(poor, { type: 'place', char: 'lilith', x: 120, y: 170 }).ok, false);
   assert.equal(poor.towers.length, 0);
 });
 
 test('comando inválido não derruba a simulação', () => {
   const g = game();
-  for (const cmd of [null, {}, { type: 'x' }, { type: 'place', char: 'nope', x: 1, y: 1 }, { type: 'place', char: 'lyra', x: NaN, y: 1 }, { type: 'place', char: '__proto__', x: 120, y: 170 }, { type: 'sell', id: 999 }]) {
+  for (const cmd of [null, {}, { type: 'x' }, { type: 'place', char: 'nope', x: 1, y: 1 }, { type: 'place', char: 'lilith', x: NaN, y: 1 }, { type: 'place', char: '__proto__', x: 120, y: 170 }, { type: 'sell', id: 999 }]) {
     assert.equal(command(g, cmd).ok, false);
   }
   assert.equal(g.towers.length, 0);
@@ -57,19 +57,19 @@ test('comando inválido não derruba a simulação', () => {
 
 test('venda devolve parte do investido; reposicionar só entre ondas', () => {
   const g = game(1000);
-  const t = place(g, 'lyra');
+  const t = place(g, 'lilith');
   assert.equal(command(g, { type: 'move', id: t.id, x: 120, y: 250 }).ok, true);
   assert.equal(t.y, 250);
   fighting(g);
   assert.equal(command(g, { type: 'move', id: t.id, x: 120, y: 170 }).ok, false);
   command(g, { type: 'sell', id: t.id });
-  assert.equal(g.gold, 1000 - TOWERS.lyra.cost + Math.floor(TOWERS.lyra.cost * CONFIG.sellRefund));
+  assert.equal(g.gold, 1000 - TOWERS.lilith.cost + Math.floor(TOWERS.lilith.cost * CONFIG.sellRefund));
   assert.equal(g.towers.length, 0);
 });
 
 test('melhorias: nível 2 linear, nível 3 exige escolher um ramo, depois acaba', () => {
   const g = game();
-  const t = place(g, 'kael');
+  const t = place(g, 'kaito');
   const base = computeStats(g, t).damage;
   assert.equal(command(g, { type: 'upgrade', id: t.id }).ok, true);
   assert.ok(computeStats(g, t).damage > base);
@@ -80,14 +80,14 @@ test('melhorias: nível 2 linear, nível 3 exige escolher um ramo, depois acaba'
 
 test('atributos respeitam os limites', () => {
   const g = game();
-  const t = place(g, 'lyra');
+  const t = place(g, 'lilith');
   t.buffs = { rate: 100, damage: 1, until: Infinity };
   assert.equal(computeStats(g, t).rate, LIMITS.rate);
 });
 
 test('prioridades de alvo', () => {
   const g = game();
-  const t = place(g, 'lyra');
+  const t = place(g, 'lilith');
   fighting(g);
   const tank = spawnEnemy(g, 'couracado', { dist: 100 });
   const runner = spawnEnemy(g, 'corredor', { dist: 260 });
@@ -107,19 +107,19 @@ test('prioridades de alvo', () => {
 
 test('voadores só são alvo de quem alcança o ar; invisíveis exigem detecção ou marca', () => {
   const g = game();
-  const kael = place(g, 'kael');
-  const lyra = place(g, 'lyra', [120, 250]);
+  const kaito = place(g, 'kaito');
+  const lilith = place(g, 'lilith', [120, 250]);
   const flyer = spawnEnemy(g, 'alado', { dist: 100 });
   const ghost = spawnEnemy(g, 'espectro', { dist: 100 });
-  assert.equal(targetable(g, computeStats(g, kael), flyer), false);
-  assert.equal(targetable(g, computeStats(g, lyra), flyer), true);
-  assert.equal(targetable(g, computeStats(g, lyra), ghost), false);
+  assert.equal(targetable(g, computeStats(g, kaito), flyer), false);
+  assert.equal(targetable(g, computeStats(g, lilith), flyer), true);
+  assert.equal(targetable(g, computeStats(g, lilith), ghost), false);
   applyStatus(g, ghost, 'mark', 2);
-  assert.equal(targetable(g, computeStats(g, lyra), ghost), true);
+  assert.equal(targetable(g, computeStats(g, lilith), ghost), true);
   delete ghost.status.mark;
-  place(g, 'sora', [120, 30]);
+  place(g, 'mizuki', [120, 30]);
   step(g, 1 / 60);
-  assert.equal(targetable(g, computeStats(g, lyra), ghost), true);
+  assert.equal(targetable(g, computeStats(g, lilith), ghost), true);
 });
 
 test('armadura reduz dano físico, penetração compensa, magia ignora armadura', () => {
@@ -135,21 +135,21 @@ test('armadura reduz dano físico, penetração compensa, magia ignora armadura'
   assert.equal(hit('magic', 0), 100);
 });
 
-test('sinergia: Kael bate mais forte em inimigo marcado e Nyx propaga a marca', () => {
+test('sinergia: Kaito bate mais forte em inimigo marcado e Haru propaga a marca', () => {
   const g = game();
   fighting(g);
-  const kael = place(g, 'kael');
+  const kaito = place(g, 'kaito');
   const plain = spawnEnemy(g, 'elite', { dist: 100 });
   const marked = spawnEnemy(g, 'elite', { dist: 100 });
   applyStatus(g, marked, 'mark', 5);
-  const s = computeStats(g, kael);
-  dealDamage(g, plain, 50, { type: 'magic', element: 'none', tower: kael, stats: s });
-  dealDamage(g, marked, 50, { type: 'magic', element: 'none', tower: kael, stats: s });
+  const s = computeStats(g, kaito);
+  dealDamage(g, plain, 50, { type: 'magic', element: 'none', tower: kaito, stats: s });
+  dealDamage(g, marked, 50, { type: 'magic', element: 'none', tower: kaito, stats: s });
   assert.ok(marked.maxHp - marked.hp > (plain.maxHp - plain.hp) * 1.4);
 
   const h = game();
   fighting(h);
-  place(h, 'nyx');
+  place(h, 'haru');
   const a = spawnEnemy(h, 'elite', { dist: 150 });
   const b = spawnEnemy(h, 'elite', { dist: 130 });
   applyStatus(h, a, 'mark', 10);
@@ -169,7 +169,7 @@ test('elite é imune a atordoamento e congelamento', () => {
 test('cisão divide, volátil atordoa torres próximas, invocador cria lacaios', () => {
   const g = game();
   fighting(g);
-  const t = place(g, 'lyra');
+  const t = place(g, 'lilith');
   const split = spawnEnemy(g, 'cisao', { dist: 700 });
   dealDamage(g, split, 1e6, { type: 'magic', element: 'none' });
   step(g, 1 / 60);
@@ -223,7 +223,7 @@ test('todas as supremas executam sem erro e a transformação é temporária', (
   }
   const g = game();
   fighting(g);
-  const t = place(g, 'kael');
+  const t = place(g, 'kaito');
   const base = computeStats(g, t).damage;
   t.charge = 1;
   command(g, { type: 'ult', id: t.id });
@@ -235,7 +235,7 @@ test('todas as supremas executam sem erro e a transformação é temporária', (
 test('chefe: muda de fase, escudo absorve golpes e o grito atordoa', () => {
   const g = game();
   fighting(g);
-  const t = place(g, 'lyra');
+  const t = place(g, 'lilith');
   const boss = spawnEnemy(g, 'devorador', { dist: 150 });
   run(g, 12);
   assert.ok(t.stun > 0 || g.events.some((e) => e.kind === 'roar'));
@@ -282,8 +282,8 @@ test('limpar a última onda dá vitória; ondas intermediárias voltam à prepar
 test('mesma seed e mesmos comandos produzem o mesmo resultado (base do co-op)', () => {
   const play = () => {
     const g = createGame({ seed: 42 });
-    place(g, 'lyra');
-    place(g, 'kael', [350, 340]);
+    place(g, 'lilith');
+    place(g, 'kaito', [350, 340]);
     command(g, { type: 'startWave' });
     run(g, 30);
     return JSON.stringify([g.gold, g.core, g.enemies, g.towers]);
@@ -293,31 +293,47 @@ test('mesma seed e mesmos comandos produzem o mesmo resultado (base do co-op)', 
 
 test('aura de suporte acelera aliados próximos e não acumula', () => {
   const g = game();
-  const lyra = place(g, 'lyra');
-  const base = computeStats(g, lyra).rate;
-  place(g, 'sora', [120, 250]);
-  const one = computeStats(g, lyra).rate;
-  place(g, 'sora', [120, 30]);
+  const lilith = place(g, 'lilith');
+  const base = computeStats(g, lilith).rate;
+  place(g, 'mizuki', [120, 250]);
+  const one = computeStats(g, lilith).rate;
+  place(g, 'mizuki', [120, 30]);
   assert.ok(one > base);
-  assert.equal(computeStats(g, lyra).rate, one);
+  assert.equal(computeStats(g, lilith).rate, one);
 });
 
 test('redução de recarga vinda de melhoria acelera a suprema', () => {
   const charge = () => {
     const g = game();
     fighting(g);
-    const t = place(g, 'lyra', [900, 40]);
+    const t = place(g, 'lilith', [900, 40]);
     command(g, { type: 'upgrade', id: t.id });
     spawnEnemy(g, 'elite', { dist: 0 });
     run(g, 3);
     return t.charge;
   };
   const before = charge();
-  const set = TOWERS.lyra.upgrades[0].set;
+  const set = TOWERS.lilith.upgrades[0].set;
   set.cdr = 0.4;
   try {
     assert.ok(charge() > before * 1.5);
   } finally {
     delete set.cdr;
   }
+});
+
+test('suprema de Mizuki fortalece todos os aliados por tempo limitado e remove atordoamento', () => {
+  const g = game();
+  fighting(g);
+  const kaito = place(g, 'kaito', [600, 300]);
+  const t = place(g, 'mizuki');
+  const base = computeStats(g, kaito);
+  kaito.stun = 5;
+  t.charge = 1;
+  assert.equal(command(g, { type: 'ult', id: t.id }).ok, true);
+  assert.equal(kaito.stun, 0);
+  const buffed = computeStats(g, kaito);
+  assert.ok(buffed.damage > base.damage && buffed.rate > base.rate);
+  g.time += TOWERS.mizuki.ult.duration + 1;
+  assert.equal(computeStats(g, kaito).damage, base.damage);
 });

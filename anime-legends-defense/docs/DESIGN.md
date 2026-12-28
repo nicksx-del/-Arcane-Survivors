@@ -84,6 +84,6 @@ Equipamentos e passivas usam o mesmo `Effect`, para mudar comportamento e não s
 
 ## 7. Regras atuais de combate
 - Físico é reduzido por armadura (`100/(100+armadura)`), penetração reduz a armadura; mágico usa resistência mágica; queimadura ignora ambos.
-- Marca: +10% de dano recebido, revela invisíveis; Kael soma +60%; Nyx propaga.
+- Marca: +10% de dano recebido, revela invisíveis; Kaito soma +60%; Haru propaga.
 - Auras não acumulam. Até 2 cópias por personagem. Lacaios invocados não dão ouro.
-- Voadores seguem a rota tracejada; Kael e Brann não os alcançam.
+- Voadores seguem a rota tracejada; Kaito e Ryuji não os alcançam.

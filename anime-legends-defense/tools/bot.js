@@ -22,7 +22,7 @@ function bestSpot(g, char) {
   return best;
 }
 
-// order: ['lyra', 'kael', 'lyra+', 'kael+b', ...] — "+" melhora, "+a"/"+b" escolhe o ramo.
+// order: ['lilith', 'kaito', 'lilith+', 'kaito+b', ...] — "+" melhora, "+a"/"+b" escolhe o ramo.
 export function play(order, { seed = 1, useUlts = true, onWave, onStep } = {}) {
   const g = createGame({ seed });
   const todo = [...order];
@@ -58,5 +58,5 @@ export function play(order, { seed = 1, useUlts = true, onWave, onStep } = {}) {
   return { phase: g.phase, wave: g.wave, core: g.core };
 }
 
-export const SQUAD = ['lyra', 'kael', 'lyra+', 'sora', 'nyx', 'kael+', 'brann', 'lyra+a', 'nyx+', 'lyra', 'lyra+', 'lyra+b', 'kael+b', 'brann+', 'sora+', 'nyx+a', 'brann+a', 'sora+b', 'kael', 'kael+', 'kael+b', 'nyx', 'nyx+', 'nyx+a', 'brann', 'brann+', 'brann+b', 'sora'];
+export const SQUAD = ['lilith', 'kaito', 'lilith+', 'sora', 'haru', 'kaito+', 'ryuji', 'mizuki', 'lilith+a', 'haru+', 'lilith', 'lilith+', 'lilith+b', 'kaito+b', 'ryuji+', 'sora+', 'haru+a', 'ryuji+a', 'sora+a', 'kaito', 'kaito+', 'kaito+b', 'haru', 'haru+', 'haru+a', 'ryuji', 'ryuji+', 'ryuji+b', 'mizuki+', 'mizuki+b', 'sora'];
 export const mono = (c) => [c, c, `${c}+`, `${c}+a`, `${c}+`, `${c}+b`];

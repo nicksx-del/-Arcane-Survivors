@@ -12,5 +12,6 @@ export const ICONS = {
   form: svg('<path d="M15 3a9 9 0 1 0 6 15A10 10 0 0 1 15 3z" fill="currentColor" fill-opacity=".35"/><path d="M4 20L20 4M16 4h4v4"/>'),
   collapse: svg('<circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M3 3l5 5M8 4v4H4M21 3l-5 5M16 4v4h4M3 21l5-5M4 16h4v4M21 21l-5-5M16 20v-4h4"/>'),
   supernova: svg('<path d="M12 2l2.5 6.5L21 6l-3 6 4 4-7 .5L14 22l-3-5-6 3 2-6-5-3 7-2z" fill="currentColor" fill-opacity=".35"/>'),
+  blessing: svg('<path d="M12 2l4 7-4 13-4-13z" fill="currentColor" fill-opacity=".35"/><path d="M4 9v6M1 12h6M20 9v6M17 12h6"/>'),
   blizzard: svg('<path d="M12 2v20M3.5 7l17 10M3.5 17l17-10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/>'),
 };

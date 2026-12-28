@@ -1,8 +1,13 @@
 // Desenho em canvas. Só lê o estado; efeitos visuais vivem aqui, não na simulação.
 import { MAP, TOWERS, ENEMIES, CONFIG, WAVES } from './data.js';
-import { GROUND, AIR, pointAt, computeStats } from './combat.js';
+import { GROUND, AIR, pointAt, computeStats, pickTarget } from './combat.js';
+import { SPRITES, FOX } from './sprites.js';
 
-export const RARITY = { rare: { name: 'Raro', short: 'R', color: '#4f9dff' }, epic: { name: 'Épico', short: 'SR', color: '#a866f5' }, legendary: { name: 'Lendário', short: 'SSR', color: '#eaa93a' } };
+export const RARITY = {
+  epic: { name: 'Épico', short: 'SR', color: '#a866f5' },
+  legendary: { name: 'Lendário', short: 'SSR', color: '#eaa93a' },
+  secret: { name: 'Secreto', short: 'UR', color: '#4fce6a' },
+};
 const INK = '#161226';
 
 const TAU = Math.PI * 2;
@@ -224,57 +229,21 @@ function drawCore(c, g, now) {
   }
 }
 
-// Chibi original de cada personagem, desenhado em vetor. Usado no mapa e nos retratos.
-export function drawHero(c, char, x, y, scale = 1, attack = 0, now = 0, powered = false) {
-  const color = TOWERS[char].color;
+const HERO_SCALE = 0.6; // pixels da folha de arte para unidades do mapa
+const facing = new Map();
+
+// (x, y) é o ponto dos pés. frame: idle | attack | ult.
+export function drawHero(c, char, x, y, { frame = 'idle', now = 0, flip = false, push = 0 } = {}) {
+  const { img, box: [w, h, ax, ay] } = SPRITES[char][frame];
+  if (!img.complete || !img.naturalWidth) return;
   c.save();
-  c.translate(x, y + Math.sin(now * 2.6 + char.length) * 1.2);
-  c.scale(scale, scale);
-  c.outline = 1.6;
-  c.scale(1, 1 + Math.sin(now * 2.6 + char.length) * 0.015);
-  if (powered) circle(c, 0, -4, 30 + Math.sin(now * 12) * 3, 'rgba(255,70,130,.25)', '#ff5c7a');
-  const lean = attack * 3;
-  const cloak = { lyra: '#8a6a1f', kael: powered ? '#a0124a' : '#3d1f35', nyx: '#3b2766', brann: '#7a2e14', sora: '#1d5873' }[char];
-  poly(c, [[-13, 18], [-7, -3], [7, -3], [13, 18]], cloak);
-  poly(c, [[-4, -2], [4, -2], [2, 17], [-2, 17]], color);
-  const hair = { lyra: '#ffe7a0', kael: powered ? '#ff3d6e' : '#f2f2f7', nyx: '#8d5cf0', brann: '#e8531f', sora: '#bfefff' }[char];
-  // cabelo de trás
-  if (char === 'lyra') poly(c, [[-13, -14], [-18, 10], [-8, 0]], hair);
-  if (char === 'nyx') { poly(c, [[-12, -14], [-16, 9], [-6, -2]], hair); poly(c, [[12, -14], [16, 9], [6, -2]], hair); }
-  if (char === 'sora') circle(c, 11, -18, 6, hair);
-  poly(c, [[-9, 16], [-3, 16], [-4, 22], [-10, 22]], '#2a2140');
-  poly(c, [[3, 16], [9, 16], [10, 22], [4, 22]], '#2a2140');
-  circle(c, lean, -12, 11, '#f7d3bd', INK, 1.6);
-  const tufts = {
-    lyra: [[-12, -12], [-10, -25], [2, -28], [12, -21], [12, -9], [6, -18], [-2, -15]],
-    kael: [[-13, -10], [-15, -27], [-6, -22], [-2, -31], [5, -22], [15, -27], [12, -10], [3, -17]],
-    nyx: [[-12, -10], [-11, -25], [0, -29], [11, -25], [12, -10], [2, -19]],
-    brann: [[-12, -13], [-16, -24], [-7, -23], [-6, -33], [2, -24], [9, -32], [10, -22], [17, -23], [11, -12], [0, -19]],
-    sora: [[-12, -8], [-12, -24], [2, -27], [13, -18], [11, -8], [8, -18], [-6, -17]],
-  }[char];
-  poly(c, tufts.map(([px, py]) => [px + lean, py]), hair);
-  const iris = { lyra: '#8a5a12', kael: '#a01c4a', nyx: '#5a2fb0', brann: '#8c2f0a', sora: '#14668c' }[char];
-  for (const ex of [-4, 5]) {
-    oval(c, ex + lean, -10, 2.1, 2.9, powered ? '#ff1f4f' : iris);
-    oval(c, ex + lean + 0.7, -11.2, 0.9, 1, '#fff');
-  }
-  c.lineCap = 'round';
-  if (char === 'lyra') {
-    c.strokeStyle = '#ffd45c'; c.lineWidth = 2.5; c.beginPath(); c.arc(11, 3, 13, -1.2, 1.2); c.stroke();
-    c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.moveTo(16, -9); c.lineTo(10 - attack * 9, 3); c.lineTo(16, 15); c.stroke();
-  } else if (char === 'kael') {
-    c.save(); c.translate(11, 5); c.rotate(0.6 + attack * 1.6);
-    poly(c, [[-2.5, 0], [2.5, 0], [2, -28], [0, -33], [-2, -28]], '#e9dcff'); poly(c, [[-7, 0], [7, 0], [7, 3], [-7, 3]], '#ff5c7a'); c.restore();
-  } else if (char === 'nyx') {
-    for (let i = 0; i < 3; i++) { const a = now * 2 + (i * TAU) / 3; circle(c, Math.cos(a) * (18 + attack * 5), 2 + Math.sin(a) * 7, 3, '#d5bcff'); }
-  } else if (char === 'brann') {
-    c.save(); c.translate(15, 11); c.rotate(0.35 + attack * 1.1);
-    poly(c, [[-1.5, 8], [1.5, 8], [1.5, -18], [-1.5, -18]], '#6b4a34'); poly(c, [[-8, -26], [8, -26], [8, -16], [-8, -16]], '#ffb35c'); c.restore();
-  } else {
-    c.strokeStyle = '#d8f6ff'; c.lineWidth = 2; c.beginPath(); c.moveTo(13, 17); c.lineTo(15, -12); c.stroke();
-    poly(c, [[15, -22 - attack * 3], [20, -15], [15, -9], [10, -15]], '#6fd6ff');
-  }
-  c.outline = 0;
+  c.translate(x, y);
+  c.scale(flip ? -HERO_SCALE : HERO_SCALE, HERO_SCALE);
+  c.translate(push * 9, 0);
+  const breath = Math.sin(now * 2.6 + x) * 0.018;
+  c.scale(1 - breath * 0.5, 1 + breath);
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(img, -ax, -ay, w, h);
   c.restore();
 }
 
@@ -367,14 +336,14 @@ function drawEffects(c, dt) {
     else if (e.kind === 'leak') { c.font = 'bold 22px Barlow Semi Condensed, system-ui'; c.fillStyle = '#ff5c7a'; c.fillText(`-${e.value}`, e.x - 20, e.y - 44 - (1 - k) * 20); }
     else if (e.kind === 'ult') {
       circle(c, e.x, e.y, (e.radius ?? 420) * (1 - k * k), null, e.color, 6 * k + 2);
-      c.font = 'bold 26px Grenze, serif'; c.fillStyle = e.color; c.fillText(e.name, MAP.width / 2, 70);
+      c.font = 'bold 26px Grenze, serif'; c.fillStyle = e.color; c.fillText(e.name, MAP.width / 2, 70 + 28 * effects.filter((o) => o.kind === 'ult').indexOf(e));
     } else if (e.kind === 'text') { c.font = 'bold 18px Barlow Semi Condensed, system-ui'; c.fillStyle = '#fff'; c.fillText(e.text, e.x, e.y - (1 - k) * 16); }
     c.globalAlpha = 1;
   }
   effects = effects.filter((e) => e.life > 0);
 }
 
-export function resetEffects() { effects = []; }
+export function resetEffects() { effects = []; facing.clear(); }
 
 export function draw(c, g, view, dt, now) {
   const { cam } = view;
@@ -399,6 +368,9 @@ export function draw(c, g, view, dt, now) {
     const def = TOWERS[t.char];
     const rate = computeStats(g, t).rate;
     const attack = Math.max(0, (t.cooldown * rate - 0.6) / 0.4);
+    const target = pickTarget(g, t, computeStats(g, t));
+    if (target) facing.set(t.id, target.x < t.x);
+    const casting = t.formUntil > g.time || effects.some((e) => e.kind === 'ult' && e.x === t.x && e.y === t.y);
     oval(c, t.x, t.y + 17, 22, 10, `${def.color}40`);
     c.strokeStyle = def.color;
     c.lineWidth = t.id === view.selected ? 5 : 3;
@@ -406,18 +378,19 @@ export function draw(c, g, view, dt, now) {
     c.strokeStyle = t.id === view.selected ? '#fff' : 'rgba(255,255,255,.55)';
     c.lineWidth = 1.2;
     c.beginPath(); c.ellipse(t.x, t.y + 17, 16, 6.5, 0, 0, TAU); c.stroke();
-    drawHero(c, t.char, t.x, t.y - 4, 1.12, attack, now, t.formUntil > g.time);
+    drawHero(c, t.char, t.x, t.y + 20, { frame: casting ? 'ult' : attack > 0 ? 'attack' : 'idle', now, flip: facing.get(t.id), push: attack });
+    if (t.buffs?.until > g.time) for (let i = 0; i < 3; i++) oval(c, t.x + (i - 1) * 13, t.y + 16 - ((now * 26 + i * 13) % 40), 1.6, 4, '#e3b8ff');
     for (let i = 0; i < t.level; i++) {
       const px = t.x + (i - (t.level - 1) / 2) * 8;
       poly(c, [[px, t.y + 21], [px + 3.5, t.y + 25], [px, t.y + 29], [px - 3.5, t.y + 25]], '#e8b84b');
     }
     if (t.charge >= 1) {
-      const top = t.y - 48 + Math.sin(now * 5) * 3;
+      const top = t.y - 64 + Math.sin(now * 5) * 3;
       c.outline = 1.5;
       poly(c, [[t.x, top - 7], [t.x + 6, top], [t.x, top + 7], [t.x - 6, top]], def.color);
       c.outline = 0;
     }
-    if (t.stun > 0) for (let i = 0; i < 3; i++) circle(c, t.x + Math.cos(now * 7 + i * 2.1) * 14, t.y - 34 + Math.sin(now * 7 + i * 2.1) * 4, 3, '#ffe36a');
+    if (t.stun > 0) for (let i = 0; i < 3; i++) circle(c, t.x + Math.cos(now * 7 + i * 2.1) * 14, t.y - 48 + Math.sin(now * 7 + i * 2.1) * 4, 3, '#ffe36a');
   }
 
   const order = [...g.enemies].sort((a, b) => (ENEMIES[a.type].flying ? 1 : 0) - (ENEMIES[b.type].flying ? 1 : 0) || a.y - b.y);
@@ -437,6 +410,10 @@ export function draw(c, g, view, dt, now) {
     }
   }
   for (const p of g.projectiles) {
+    if (g.towers.find((t) => t.id === p.tower)?.char === 'haru' && FOX.naturalWidth) {
+      c.drawImage(FOX, p.x - 11, p.y - 15, 22, (22 * FOX.naturalHeight) / FOX.naturalWidth);
+      continue;
+    }
     circle(c, p.x, p.y, 7, `${p.color}55`);
     circle(c, p.x, p.y, 3.5, p.color);
   }
@@ -456,7 +433,7 @@ export function draw(c, g, view, dt, now) {
     const { x, y, char, valid } = view.ghost;
     circle(c, x, y, TOWERS[char].stats.range, valid ? 'rgba(255,255,255,.1)' : 'rgba(255,80,80,.12)', valid ? '#fff' : '#ff5c7a', 1.5);
     c.globalAlpha = 0.7;
-    drawHero(c, char, x, y, 1, 0, now);
+    drawHero(c, char, x, y + 20, { now });
     c.globalAlpha = 1;
     circle(c, x, y + 12, 20, null, valid ? '#7ef08a' : '#ff5c7a', 3);
   }

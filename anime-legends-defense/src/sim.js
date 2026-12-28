@@ -157,6 +157,11 @@ function castUlt(g, t) {
       hit(e, power);
       applyStatus(g, e, 'burn', 4, stats.burn * 3);
     }
+  } else if (u.kind === 'blessing') {
+    for (const ally of g.towers) {
+      ally.stun = 0;
+      ally.buffs = { ...u.buff, until: g.time + u.duration };
+    }
   } else if (u.kind === 'blizzard') {
     for (const e of alive) {
       applyStatus(g, e, 'freeze', u.duration);

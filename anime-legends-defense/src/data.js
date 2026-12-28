@@ -29,25 +29,25 @@ const BASE = {
 };
 
 export const TOWERS = {
-  lyra: {
-    name: 'Lyra Vessel', title: 'Arqueira do Prisma', classes: ['Debuffer', 'DPS'], rarity: 'rare',
-    color: '#ffd45c', cost: 250,
-    story: 'Cartógrafa das fendas. Marca o que não pode ser visto para que outros possam destruir.',
-    passive: 'Flechas aplicam Marca: +10% de dano recebido e revela invisíveis.',
-    stats: { ...BASE, damage: 18, rate: 1.4, range: 170, damageType: 'physical', element: 'light', mark: 4 },
+  lilith: {
+    name: 'Lilith', title: 'Demônio das Correntes', classes: ['Debuffer'], rarity: 'legendary',
+    color: '#ff4f9a', cost: 250,
+    story: 'Uma demônio que enfraquece seus inimigos.',
+    passive: 'Golpes aplicam Marca: +10% de dano recebido e revela invisíveis.',
+    stats: { ...BASE, damage: 18, rate: 1.4, range: 170, damageType: 'physical', element: 'shadow', mark: 4 },
     upgrades: [
-      { name: 'Olho do Prisma', desc: '+30% cadência e passa a enxergar invisíveis.', mul: { rate: 1.3 }, set: { detect: true } },
+      { name: 'Olhar Infernal', desc: '+30% cadência e passa a enxergar invisíveis.', mul: { rate: 1.3 }, set: { detect: true } },
     ],
     branches: {
       a: { name: 'Marca Profunda', desc: 'A marca corrói 50% da armadura.', set: { shred: 0.5 } },
-      b: { name: 'Chuva de Prisma', desc: 'Atira em 3 alvos por vez.', set: { targets: 3 } },
+      b: { name: 'Correntes Triplas', desc: 'Atinge 3 alvos por vez.', set: { targets: 3 } },
     },
-    ult: { name: 'Julgamento Prisma', desc: 'Marca e revela todos os inimigos do mapa.', cooldown: 30, kind: 'judgement', power: 30, duration: 6 },
+    ult: { name: 'Pacto Carmesim', desc: 'Marca e revela todos os inimigos do mapa.', cooldown: 30, kind: 'judgement', power: 30, duration: 6 },
   },
-  kael: {
-    name: 'Kael Rhun', title: 'Lâmina do Vazio', classes: ['Boss Killer', 'DPS'], rarity: 'epic',
-    color: '#ff5c7a', cost: 350,
-    story: 'Exilado de uma dimensão que já não existe. Corta apenas o que foi marcado para cair.',
+  kaito: {
+    name: 'Kaito', title: 'Lâmina Carmesim', classes: ['DPS', 'Boss Killer'], rarity: 'legendary',
+    color: '#ff3b4e', cost: 350,
+    story: 'Um espadachim que busca se tornar ainda mais forte.',
     passive: '+60% de dano contra marcados e +40% contra chefes. Não alcança voadores.',
     stats: { ...BASE, damage: 45, rate: 0.9, range: 135, critChance: 0.15, critDamage: 2, armorPen: 0.25, bossDamage: 0.4, projectileSpeed: 0, damageType: 'physical', element: 'shadow', air: false, vsMarked: 0.6 },
     upgrades: [
@@ -59,25 +59,25 @@ export const TOWERS = {
     },
     ult: { name: 'Forma Eclipse', desc: 'Transforma-se por 8s: dano x1,5 e cadência x2.', cooldown: 35, kind: 'form', duration: 8, form: { damage: 1.5, rate: 2 } },
   },
-  nyx: {
-    name: 'Nyx Orra', title: 'Tecelã de Ecos', classes: ['AOE', 'Debuffer'], rarity: 'legendary',
-    color: '#b487ff', cost: 300,
-    story: 'Escuta os ecos entre dimensões e os devolve mais altos.',
-    passive: 'Atingir um marcado espalha a Marca e o dano aos inimigos próximos.',
+  haru: {
+    name: 'Haru', title: 'Voz do Além', classes: ['Invocador', 'AOE'], rarity: 'secret',
+    color: '#8fb8ff', cost: 300,
+    story: 'Um invocador que traz aliados do além.',
+    passive: 'Invoca raposas espirituais. Ao atingir um marcado, a raposa espalha a Marca e o dano aos inimigos próximos.',
     stats: { ...BASE, damage: 18, rate: 0.9, range: 150, damageType: 'magic', element: 'shadow', spread: 70, echo: 0.4 },
     upgrades: [
-      { name: 'Eco Longo', desc: '+alcance do eco e +25% de dano.', mul: { spread: 1.4, damage: 1.25 } },
+      { name: 'Matilha', desc: 'A raposa salta mais longe e causa +25% de dano.', mul: { spread: 1.4, damage: 1.25 } },
     ],
     branches: {
-      a: { name: 'Ressonância', desc: 'O eco causa 100% do dano.', set: { echo: 1 } },
-      b: { name: 'Teia do Vazio', desc: 'O eco também reduz 35% da velocidade.', set: { slow: 0.35 } },
+      a: { name: 'Presas Gêmeas', desc: 'O salto causa 100% do dano.', set: { echo: 1 } },
+      b: { name: 'Sopro do Além', desc: 'O salto também reduz 35% da velocidade.', set: { slow: 0.35 } },
     },
-    ult: { name: 'Colapso de Ecos', desc: 'Detona todas as Marcas do mapa.', cooldown: 35, kind: 'collapse', power: 300, weak: 40 },
+    ult: { name: 'Raposa Ancestral', desc: 'Detona todas as Marcas do mapa.', cooldown: 35, kind: 'collapse', power: 300, weak: 40 },
   },
-  brann: {
-    name: 'Brann Ignar', title: 'Forja Viva', classes: ['AOE'], rarity: 'epic',
-    color: '#ff8a3d', cost: 400,
-    story: 'Ferreiro do Império das Chamas que nunca aprendeu a apagar o próprio fogo.',
+  ryuji: {
+    name: 'Ryuji', title: 'Punho em Chamas', classes: ['AOE'], rarity: 'legendary',
+    color: '#ff9a2e', cost: 400,
+    story: 'Um guerreiro que queima tudo em seu caminho.',
     passive: 'Explosões queimam e impedem regeneração. Não alcança voadores.',
     stats: { ...BASE, damage: 30, rate: 0.6, range: 160, projectileSpeed: 380, damageType: 'magic', element: 'fire', air: false, splash: 55, burn: 8 },
     upgrades: [
@@ -87,22 +87,37 @@ export const TOWERS = {
       a: { name: 'Inferno', desc: 'Queimadura 3x mais forte.', mul: { burn: 3 } },
       b: { name: 'Meteoro', desc: 'Explosão maior que atordoa.', mul: { splash: 1.5 }, set: { stunOnHit: 0.35 } },
     },
-    ult: { name: 'Supernova', desc: 'Explosão enorme ao redor de Brann, inclusive no ar.', cooldown: 40, kind: 'supernova', power: 220, radius: 230 },
+    ult: { name: 'Supernova', desc: 'Explosão enorme ao redor de Ryuji, inclusive no ar.', cooldown: 40, kind: 'supernova', power: 220, radius: 230 },
   },
   sora: {
-    name: 'Sora Yuki', title: 'Regente do Inverno', classes: ['Control', 'Support'], rarity: 'rare',
+    name: 'Sora', title: 'Assassino do Gelo', classes: ['Controle'], rarity: 'epic',
     color: '#6fd6ff', cost: 300,
-    story: 'Rege o frio como uma orquestra; nada se esconde no silêncio dela.',
-    passive: 'Lentidão. No seu alcance revela invisíveis e acelera aliados em 15% (não acumula).',
-    stats: { ...BASE, damage: 8, rate: 1.1, range: 145, damageType: 'magic', element: 'ice', slow: 0.35, detectAura: true, auraRate: 0.15 },
+    story: 'Um assassino que congela seus inimigos.',
+    passive: 'Golpes reduzem 35% da velocidade e enxergam invisíveis.',
+    stats: { ...BASE, damage: 14, rate: 1.1, range: 145, damageType: 'magic', element: 'ice', slow: 0.35, detect: true },
     upgrades: [
       { name: 'Geada Ampla', desc: '+alcance e lentidão de 45%.', mul: { range: 1.2 }, set: { slow: 0.45 } },
     ],
     branches: {
       a: { name: 'Zero Absoluto', desc: 'A cada 4 golpes, congela.', set: { freezeEvery: 4 } },
-      b: { name: 'Maestrina', desc: 'Aura de cadência sobe para 35%.', set: { auraRate: 0.35 } },
+      b: { name: 'Lâmina Tripla', desc: 'Atinge 3 alvos por vez.', set: { targets: 3 } },
     },
     ult: { name: 'Nevasca', desc: 'Congela todos por 3s e interrompe o chefe.', cooldown: 45, kind: 'blizzard', duration: 3 },
+  },
+  mizuki: {
+    name: 'Mizuki', title: 'Maga da Esperança', classes: ['Suporte'], rarity: 'epic',
+    color: '#c06bff', cost: 300,
+    story: 'Uma maga que traz esperança aos seus aliados.',
+    passive: 'No seu alcance, revela invisíveis e acelera aliados em 15% (não acumula).',
+    stats: { ...BASE, damage: 12, rate: 1, range: 165, damageType: 'magic', element: 'light', detectAura: true, auraRate: 0.15 },
+    upgrades: [
+      { name: 'Círculo Amplo', desc: '+20% de alcance e aura de 20%.', mul: { range: 1.2 }, set: { auraRate: 0.2 } },
+    ],
+    branches: {
+      a: { name: 'Orbes Gêmeos', desc: 'Atinge 2 alvos e causa o dobro do dano.', mul: { damage: 2 }, set: { targets: 2 } },
+      b: { name: 'Canto de Guerra', desc: 'Aura de cadência sobe para 35%.', set: { auraRate: 0.35 } },
+    },
+    ult: { name: 'Bênção de Cristal', desc: 'Todos os aliados: +30% de dano e cadência por 8s, e fim do atordoamento.', cooldown: 40, kind: 'blessing', duration: 8, buff: { damage: 1.3, rate: 1.3 } },
   },
 };
 
@@ -152,10 +167,10 @@ export const WAVES = [
 
 export const WAVE_HINTS = {
   4: 'Couraçados: dano físico quase não passa. Use magia ou Marca Profunda.',
-  5: 'Alados voam em linha reta (rota tracejada). Kael e Brann não alcançam.',
+  5: 'Alados voam em linha reta (rota tracejada). Kaito e Ryuji não alcançam.',
   6: 'Voláteis atordoam quem estiver perto quando morrem.',
   7: 'Regeneradores: queimadura bloqueia a cura.',
-  8: 'Espectros são invisíveis: Sora revela, Marca revela.',
+  8: 'Espectros são invisíveis: Mizuki revela para todos, Sora enxerga, a Marca revela.',
   9: 'Cisões se dividem em três. Dano em área ajuda.',
   10: 'Invocadores criam lacaios. Foque neles (prioridade "Mais forte").',
   11: 'Colossos são imunes a congelamento e atordoamento.',

@@ -12,5 +12,5 @@ test('nenhum personagem sozinho vence a partida', () => {
 });
 
 test('comprar pouco e nunca melhorar perde antes do fim', () => {
-  assert.equal(play(['lyra', 'kael']).phase, 'lost');
+  assert.equal(play(['lilith', 'kaito']).phase, 'lost');
 });
